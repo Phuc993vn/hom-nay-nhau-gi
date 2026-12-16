@@ -1,0 +1,248 @@
+/**
+ * Khối "Tài khoản" trong tab Cá nhân:
+ * - Chưa cấu hình Supabase → hiện hướng dẫn, mọi chức năng khác vẫn dùng bình thường.
+ * - Chưa đăng nhập → form email/mật khẩu (đăng nhập hoặc tạo tài khoản) + Google + Facebook.
+ * - Đã đăng nhập → hiện email, nút đăng xuất.
+ */
+
+import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { Badge, Button, Card, ErrorBanner, InfoBanner, StyledInput, Th } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import {
+  getCurrentSession,
+  isAuthConfigured,
+  onAuthChange,
+  signInEmail,
+  signInWithProvider,
+  signOut,
+  signUpEmail,
+  type AuthProvider,
+} from '@/lib/auth';
+import { validateEmail, validatePassword } from '@/lib/validate';
+import type { Session } from '@supabase/supabase-js';
+
+export function AccountSection() {
+  const { colors } = useTheme();
+  const configured = isAuthConfigured();
+  const [session, setSession] = useState<Session | null>(null);
+  const [checking, setChecking] = useState(configured);
+
+  const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!configured) return;
+    getCurrentSession().then((s) => {
+      setSession(s);
+      setChecking(false);
+    });
+    const unsubscribe = onAuthChange((s) => setSession(s));
+    return unsubscribe;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (!configured) {
+    return (
+      <Card style={{ marginTop: Spacing.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Ionicons name="person-circle-outline" size={22} color={colors.textMuted} />
+          <Th size="h3" weight="bold">
+            Tài khoản
+          </Th>
+          <Badge text="Chưa cấu hình" tone="neutral" />
+        </View>
+        <Th size="body" color="secondary" style={{ marginTop: Spacing.md }}>
+          App dùng đầy đủ mọi chức năng mà không cần tài khoản (dữ liệu lưu trên máy).
+        </Th>
+        <Th size="caption" color="secondary" style={{ marginTop: Spacing.md }}>
+          Muốn bật đăng nhập email + Google + Facebook (miễn phí):
+        </Th>
+        <View style={{ marginTop: 6, gap: 6 }}>
+          {[
+            'Tạo project miễn phí tại supabase.com (không cần thẻ tín dụng).',
+            'Chép URL và anon key vào file .env của dự án.',
+            'Bật các nhà cung cấp trong Authentication → Providers.',
+          ].map((s, i) => (
+            <Th key={i} size="caption" color="muted">
+              {i + 1}. {s}
+            </Th>
+          ))}
+        </View>
+        <Th size="caption" color="muted" style={{ marginTop: Spacing.md }}>
+          Hướng dẫn chi tiết từng bước nằm trong README.md mục “Đăng nhập”.
+        </Th>
+      </Card>
+    );
+  }
+
+  if (checking) {
+    return (
+      <Card style={{ marginTop: Spacing.md }}>
+        <Th size="caption" color="secondary">
+          Đang kiểm tra phiên đăng nhập...
+        </Th>
+      </Card>
+    );
+  }
+
+  if (session) {
+    const email = session.user.email ?? 'Tài khoản';
+    const provider = session.user.app_metadata?.provider ?? 'email';
+    return (
+      <Card style={{ marginTop: Spacing.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={[styles.avatar, { backgroundColor: colors.primarySoft }]}>
+            <Ionicons
+              name={provider === 'google' ? 'logo-google' : provider === 'facebook' ? 'logo-facebook' : 'mail-outline'}
+              size={22}
+              color={colors.primary}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Th size="body" weight="bold">
+              {email}
+            </Th>
+            <Th size="caption" color="secondary">
+              Đăng nhập qua {provider === 'google' ? 'Google' : provider === 'facebook' ? 'Facebook' : 'email'}
+            </Th>
+          </View>
+        </View>
+        <Th size="caption" color="muted" style={{ marginTop: Spacing.md }}>
+          Dữ liệu nhậu hiện vẫn lưu trên máy bạn. Đồng bộ đám mây giữa nhiều thiết bị sẽ mở ở phiên bản sau.
+        </Th>
+        <Button
+          title="Đăng xuất"
+          variant="ghost"
+          icon="log-out-outline"
+          onPress={() => {
+            setBusy(true);
+            signOut().finally(() => setBusy(false));
+          }}
+          style={{ marginTop: Spacing.md }}
+        />
+      </Card>
+    );
+  }
+
+  const submitEmail = async () => {
+    setError(null);
+    setNotice(null);
+    const emailErr = validateEmail(email);
+    if (emailErr) return setError(emailErr);
+    const pwErr = validatePassword(password);
+    if (pwErr) return setError(pwErr);
+    setBusy(true);
+    const r = mode === 'sign-in' ? await signInEmail(email, password) : await signUpEmail(email, password);
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    if ('needsEmailConfirm' in r && r.needsEmailConfirm) {
+      setNotice('Đã tạo tài khoản! Kiểm tra hộp thư (cả Spam) để bấm liên kết xác nhận, rồi đăng nhập lại.');
+      setPassword('');
+    }
+    // Đăng nhập thành công: session listener sẽ tự cập nhật giao diện
+  };
+
+  const submitProvider = async (provider: AuthProvider) => {
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    const r = await signInWithProvider(provider);
+    setBusy(false);
+    if (!r.ok) setError(r.error);
+  };
+
+  return (
+    <Card style={{ marginTop: Spacing.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: Spacing.md }}>
+        <Ionicons name="person-circle-outline" size={22} color={colors.primary} />
+        <Th size="h3" weight="bold">
+          {mode === 'sign-in' ? 'Đăng nhập' : 'Tạo tài khoản'}
+        </Th>
+      </View>
+
+      {error ? <ErrorBanner message={error} /> : null}
+      {notice ? <InfoBanner message={notice} /> : null}
+
+      <StyledInput
+        placeholder="Email (ví dụ: ten@gmail.com)"
+        value={email}
+        onChangeText={setEmail}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+        icon="mail-outline"
+      />
+      <View style={{ height: Spacing.md }} />
+      <StyledInput
+        placeholder="Mật khẩu (từ 6 ký tự)"
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        autoComplete={mode === 'sign-in' ? 'password' : 'new-password'}
+        icon="lock-closed-outline"
+      />
+
+      <Button
+        title={mode === 'sign-in' ? 'Đăng nhập' : 'Tạo tài khoản'}
+        icon="log-in-outline"
+        onPress={submitEmail}
+        disabled={busy}
+        style={{ marginTop: Spacing.md }}
+      />
+      <Pressable
+        onPress={() => {
+          setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in');
+          setError(null);
+          setNotice(null);
+        }}
+        style={{ alignItems: 'center', paddingVertical: 10 }}
+      >
+        <Th size="caption" color="secondary">
+          {mode === 'sign-in' ? 'Chưa có tài khoản? Tạo tài khoản mới' : 'Đã có tài khoản? Đăng nhập'}
+        </Th>
+      </Pressable>
+
+      <View style={styles.dividerRow}>
+        <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+        <Th size="caption" color="muted">
+          hoặc
+        </Th>
+        <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+      </View>
+
+      <Button
+        title="Đăng nhập bằng Gmail"
+        icon="logo-google"
+        variant="secondary"
+        onPress={() => submitProvider('google')}
+        disabled={busy}
+      />
+      <View style={{ height: Spacing.md }} />
+      <Button
+        title="Đăng nhập bằng Facebook"
+        icon="logo-facebook"
+        variant="secondary"
+        onPress={() => submitProvider('facebook')}
+        disabled={busy}
+      />
+
+      <Th size="caption" color="muted" style={{ marginTop: Spacing.md }}>
+        Đăng nhập không bắt buộc — mọi dữ liệu vẫn lưu trên máy bạn.
+      </Th>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  avatar: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: Spacing.md },
+  dividerLine: { flex: 1, height: 1 },
+});

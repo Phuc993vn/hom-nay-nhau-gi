@@ -26,7 +26,7 @@ export default function RecipeDetailScreen() {
 
   if (!recipe) {
     return (
-      <Screen>
+      <Screen variant="cook">
         <EmptyState title="Không tìm thấy công thức" subtitle="Công thức có thể đã bị xoá hoặc liên kết sai." />
       </Screen>
     );
@@ -52,7 +52,7 @@ export default function RecipeDetailScreen() {
   };
 
   return (
-    <Screen>
+    <Screen variant="cook">
       {/* Hero */}
       <Card style={{ alignItems: 'center' }}>
         <View style={[styles.heroEmoji, { backgroundColor: colors.primarySoft }]}>

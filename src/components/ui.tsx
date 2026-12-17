@@ -107,8 +107,9 @@ export function Screen({ children, style, variant, showVibeBar = true }: {
   showVibeBar?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   return (
-    <View style={[styles.flex, { paddingTop: insets.top }]}>
+    <View style={[styles.flex, { paddingTop: insets.top, backgroundColor: colors.background }]}>
       {variant ? <ThemedBackground variant={variant} /> : null}
       {showVibeBar ? <VibeSwitcherBar /> : null}
       <ScrollView

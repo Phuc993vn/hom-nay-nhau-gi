@@ -1,46 +1,33 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useColorScheme } from 'react-native';
 
+import { useTheme } from '@/hooks/use-theme';
 import { AppStoreProvider } from '@/store/AppStore';
 
-const LightNav = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    primary: '#EA580C',
-    background: '#FBF8F3',
-    card: '#FBF8F3',
-    text: '#1C1917',
-    border: '#EDE7DE',
-    notification: '#EA580C',
-  },
-};
-
-const DarkNav = {
-  ...DarkTheme,
-  colors: {
-    ...DarkTheme.colors,
-    primary: '#FB923C',
-    background: '#151210',
-    card: '#1D1915',
-    border: '#38322B',
-    notification: '#FB923C',
-  },
-};
-
 export default function RootLayout() {
-  const scheme = useColorScheme();
-  const navTheme = scheme === 'dark' ? DarkNav : LightNav;
-  const headerBg = scheme === 'dark' ? '#1D1915' : '#EA580C';
+  // Nav theme theo VIBE đang chọn — đổi vibe là toàn bộ app (kể cả header các trang con) đổi màu
+  const { colors, isDark } = useTheme();
+  const Base = isDark ? DarkTheme : DefaultTheme;
+  const navTheme = {
+    ...Base,
+    colors: {
+      ...Base.colors,
+      primary: colors.primary,
+      background: colors.background,
+      card: colors.card,
+      text: colors.text,
+      border: colors.border,
+      notification: colors.primary,
+    },
+  };
 
   return (
     <AppStoreProvider>
       <ThemeProvider value={navTheme}>
         <Stack
           screenOptions={{
-            headerStyle: { backgroundColor: headerBg },
-            headerTintColor: scheme === 'dark' ? '#FB923C' : '#FFFFFF',
+            headerStyle: { backgroundColor: colors.card },
+            headerTintColor: colors.primary,
             headerTitleStyle: { fontWeight: '700' },
             headerBackTitle: 'Quay lại',
           }}
@@ -51,7 +38,7 @@ export default function RootLayout() {
           <Stack.Screen name="bill/[id]" options={{ title: 'Chia bill' }} />
           <Stack.Screen name="recipe/[id]" options={{ title: 'Công thức' }} />
         </Stack>
-        <StatusBar style={scheme === 'dark' ? 'light' : 'light'} />
+        <StatusBar style={isDark ? 'light' : 'dark'} />
       </ThemeProvider>
     </AppStoreProvider>
   );

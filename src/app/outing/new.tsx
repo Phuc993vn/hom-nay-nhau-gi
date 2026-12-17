@@ -37,7 +37,7 @@ export default function NewOutingScreen() {
   };
 
   return (
-    <Screen>
+    <Screen variant="bill">
       <Th size="h1" weight="bold">
         Tạo buổi nhậu mới 🍻
       </Th>

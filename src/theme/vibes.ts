@@ -91,12 +91,13 @@ export const BANNER_IMAGES: Record<string, { url: string; alt: string }> = {
   profile: { url: 'https://images.unsplash.com/photo-1538488881038-e252a119ace7?auto=format&fit=crop&w=800&q=80', alt: 'Quầy bar ấm cúng' }
 };
 
-/** Nền gradient màn hình (xấp xỉ radial của prototype bằng linear 3 màu) */
+/** Nền gradient màn hình (xấp xỉ radial của prototype bằng linear 3 màu).
+ *  Các vibe tối được pha đậm sắc màu riêng ở phần trên để đổi vibe là thấy ngay khác biệt. */
 export const VIBE_BG_GRADIENT: Record<VibeId, [string, string, string]> = {
-  'beer-charcoal': ['#1B140E', '#0E0A08', '#17100B'],
-  'neon-street': ['#150C22', '#0B0614', '#170D20'],
+  'beer-charcoal': ['#2A1A0D', '#150D07', '#1D1209'],
+  'neon-street': ['#1F0F3D', '#0D0618', '#180B2C'],
   'golden-lager': ['#FFFDF7', '#FEF3C7', '#FDE9A8'],
-  'stout-copper': ['#151009', '#0D0A07', '#161009'],
+  'stout-copper': ['#301D0B', '#170E05', '#261607'],
   'fresh-lager': ['#F7FCF0', '#EAF5DA', '#DDF0C4']
 };
 

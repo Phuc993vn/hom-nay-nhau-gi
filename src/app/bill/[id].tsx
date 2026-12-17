@@ -62,7 +62,7 @@ export default function BillDetailScreen() {
   if (loading) return <LoadingView />;
   if (!bill || !outing) {
     return (
-      <Screen>
+      <Screen variant="bill">
         <EmptyState title="Không tìm thấy bill" subtitle="Bill có thể đã bị xoá." />
       </Screen>
     );
@@ -227,7 +227,7 @@ export default function BillDetailScreen() {
   const settledCount = bill.memberIds.filter((m) => bill.settled[m]).length;
 
   return (
-    <Screen>
+    <Screen variant="bill">
       {/* Thông tin bill */}
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: Spacing.md }}>

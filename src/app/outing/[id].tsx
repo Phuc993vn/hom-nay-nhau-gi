@@ -59,7 +59,7 @@ export default function OutingDetailScreen() {
   if (loading) return <LoadingView />;
   if (!outing) {
     return (
-      <Screen>
+      <Screen variant="bill">
         <EmptyState title="Không tìm thấy buổi nhậu" subtitle="Buổi nhậu có thể đã bị xoá." />
       </Screen>
     );
@@ -86,7 +86,7 @@ export default function OutingDetailScreen() {
   };
 
   return (
-    <Screen>
+    <Screen variant="bill">
       <Card>
         <View style={styles.rowBetween}>
           <View style={{ flex: 1 }}>

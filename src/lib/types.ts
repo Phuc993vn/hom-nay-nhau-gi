@@ -65,6 +65,12 @@ export interface Bill {
   payerAmounts: Record<ID, number>;
   /** memberId -> đã thanh toán xong phần của mình ở bill này */
   settled: Record<ID, boolean>;
+  /** Người nhận tiền cả nhóm (chủ tiệc). Mặc định: người trả nhiều nhất. */
+  hostId?: ID;
+  /** URI ảnh QR nhận tiền (bank/MoMo/ZaloPay...) do người dùng chọn */
+  payQrUri?: string;
+  /** Số tài khoản + tên chủ TK để người khác chuyển khoản */
+  payAccount?: string;
 }
 
 export interface ShoppingItem {

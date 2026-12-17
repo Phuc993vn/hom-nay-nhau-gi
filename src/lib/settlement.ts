@@ -59,17 +59,29 @@ export function buildBillShareText(opts: {
   perMember: { name: string; amount: number }[];
   payerSummary?: string;
   transfers?: { from: string; to: string; amount: number }[];
+  /** Dòng nổi bật "số tiền cần thanh toán cho chủ tiệc" — ví dụ: "Tùng: 320.000 đ" */
+  hostLine?: string;
+  /** Số tài khoản nhận tiền (kèm tên chủ TK) */
+  payAccount?: string;
 }): string {
   const lines: string[] = [];
-  lines.push(`🍻 ${opts.outingName} — ${opts.billTitle}`);
+  lines.push(`🍻 Hôm nay nhậu gì — ${opts.outingName} — ${opts.billTitle}`);
   if (opts.place) lines.push(`📍 ${opts.place}`);
-  lines.push(`💵 Tổng bill: ${opts.total.toLocaleString('vi-VN')} đ`);
+  lines.push(`💵 Tổng chi phí: ${opts.total.toLocaleString('vi-VN')} đ`);
   lines.push('');
+  if (opts.hostLine) {
+    lines.push(`💰 SỐ TIỀN CẦN THANH TOÁN CHO CHỦ TIỆC: ${opts.hostLine}`);
+    lines.push('');
+  }
   lines.push('Mỗi người chịu:');
   opts.perMember.forEach((m) => lines.push(`• ${m.name}: ${m.amount.toLocaleString('vi-VN')} đ`));
   if (opts.payerSummary) {
     lines.push('');
     lines.push(opts.payerSummary);
+  }
+  if (opts.payAccount) {
+    lines.push('');
+    lines.push(`💳 Chuyển khoản tới: ${opts.payAccount}`);
   }
   if (opts.transfers && opts.transfers.length > 0) {
     lines.push('');

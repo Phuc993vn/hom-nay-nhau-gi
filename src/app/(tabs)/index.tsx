@@ -9,6 +9,7 @@ import { setVibe, useTheme } from '@/hooks/use-theme';
 import { VIBE_OPTIONS } from '@/theme/vibes';
 import { Spacing } from '@/constants/theme';
 import { type Recipe } from '@/data/recipes';
+import { dailySuggestions } from '@/lib/dailySuggest';
 import { formatDate, formatMinutes, formatShort, formatVND } from '@/lib/format';
 import { suggestMenu } from '@/lib/recipeMatch';
 import { getOutingBills, useAppStore } from '@/store/AppStore';
@@ -41,11 +42,24 @@ export default function HomeScreen() {
   const [people, setPeople] = useState(4);
   const [budget, setBudget] = useState(500000);
   const [menu, setMenu] = useState<ReturnType<typeof suggestMenu> | null>(null);
+  // Gợi ý 5 món mỗi ngày — bộ đầu của ngày hiện sẵn, "Xem thêm" nối thêm bộ mới
+  const [dailyOffset, setDailyOffset] = useState(0);
+  const [dailyPicks, setDailyPicks] = useState<Recipe[]>(() => dailySuggestions(new Date(), 5, 0));
 
   const recentOutings = useMemo(() => state.outings.slice(0, 3), [state.outings]);
 
   const g = () => {
     setMenu(suggestMenu({ budget, people }));
+  };
+
+  const showMoreDaily = () => {
+    const next = dailyOffset + 1;
+    const more = dailySuggestions(new Date(), 5, next);
+    setDailyOffset(next);
+    setDailyPicks((prev) => {
+      const seen = new Set(prev.map((r) => r.id));
+      return [...prev, ...more.filter((r) => !seen.has(r.id))];
+    });
   };
 
   return (
@@ -81,6 +95,34 @@ export default function HomeScreen() {
          palette để đổi
         </Text>
       </SubmergedBanner>
+
+      {/* Gợi ý 5 món mỗi ngày */}
+      <Card style={{ marginTop: Spacing.lg }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Ionicons name="today" size={20} color={colors.accent} />
+          <Th size="h2" weight="bold">
+            Gợi ý hôm nay
+          </Th>
+          <View style={{ marginLeft: 'auto' }}>
+            <Badge text={formatDate(new Date().toISOString())} tone="primary" />
+          </View>
+        </View>
+        <Th size="caption" color="secondary">
+          5 món đổi mới mỗi ngày — bấm nút Xem thêm nếu chưa ưng ý.
+        </Th>
+        <View style={{ marginTop: Spacing.md }}>
+          {dailyPicks.map((r) => (
+            <RecipeMiniCard key={r.id} recipe={r} />
+          ))}
+        </View>
+        <Button
+          title="Xem thêm gợi ý"
+          variant="secondary"
+          icon="refresh-outline"
+          onPress={showMoreDaily}
+          style={{ marginTop: Spacing.md }}
+        />
+      </Card>
 
       {/* Gợi ý thực đơn */}
       <Card style={{ marginTop: Spacing.lg }}>

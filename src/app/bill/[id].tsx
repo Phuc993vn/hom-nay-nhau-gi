@@ -1,7 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import * as Sharing from 'expo-sharing';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { Alert, Image, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
 
 import {
   Badge,
@@ -20,7 +23,7 @@ import {
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { computeAllocation, splitEvenly } from '@/lib/billSplit';
-import { formatVND } from '@/lib/format';
+import { formatDate, formatVND } from '@/lib/format';
 import { buildBillShareText, computeTransfers } from '@/lib/settlement';
 import { AUTO, billTotal, type ID, type SplitMode } from '@/lib/types';
 import { useAppStore } from '@/store/AppStore';
@@ -39,6 +42,8 @@ export default function BillDetailScreen() {
   const bill = state.bills.find((b) => b.id === id);
   const outing = state.outings.find((o) => o.id === bill?.outingId);
   const [newMemberName, setNewMemberName] = useState('');
+  const [sharingImage, setSharingImage] = useState(false);
+  const shareCardRef = useRef<React.ComponentRef<typeof View>>(null);
 
   const allocation = useMemo(() => (bill ? computeAllocation(bill) : null), [bill]);
 
@@ -66,6 +71,49 @@ export default function BillDetailScreen() {
   const total = billTotal(bill);
   const memberName = (mid: ID) => outing.members.find((m) => m.id === mid)?.name ?? 'Người đã rời';
   const update = (patch: Parameters<typeof updateBill>[1]) => updateBill(bill.id, patch);
+
+  // Chủ tiệc = người nhận tiền cả nhóm. Mặc định: người trả quán nhiều nhất, nếu chưa ai trả thì người đầu tiên.
+  const topPayer = [...bill.memberIds]
+    .filter((mid) => (bill.payerAmounts[mid] ?? 0) > 0)
+    .sort((a, b) => (bill.payerAmounts[b] ?? 0) - (bill.payerAmounts[a] ?? 0))[0];
+  const hostId = bill.hostId && bill.memberIds.includes(bill.hostId) ? bill.hostId : topPayer ?? bill.memberIds[0];
+  const hostName = memberName(hostId);
+  const hostReceives = allocation && allocation.ok ? total - (allocation.amounts[hostId] ?? 0) : 0;
+
+  const pickQr = async () => {
+    try {
+      const res = await ImagePicker.launchImageLibraryAsync({
+        quality: 0.9,
+        allowsEditing: true,
+        aspect: [1, 1],
+      });
+      if (res.canceled) return;
+      const asset = res.assets[0];
+      if (asset) update({ payQrUri: asset.uri });
+    } catch {
+      Alert.alert('Lỗi', 'Không mở được thư viện ảnh.');
+    }
+  };
+
+  const shareBillImage = async () => {
+    if (!allocation || !allocation.ok) {
+      Alert.alert('Chưa chia hợp lệ', 'Hãy sửa lỗi phân bổ trước khi chia sẻ bill.');
+      return;
+    }
+    setSharingImage(true);
+    try {
+      const uri = await captureRef(shareCardRef, { format: 'png', quality: 1, result: 'tmpfile' });
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Chia sẻ bill nhậu' });
+      } else {
+        Alert.alert('Chia sẻ ảnh', 'Tính năng chia sẻ chỉ dùng được trên điện thoại.');
+      }
+    } catch {
+      // Người dùng huỷ chia sẻ — không cần xử lý
+    } finally {
+      setSharingImage(false);
+    }
+  };
 
   const toggleMember = (mid: ID) => {
     const inBill = bill.memberIds.includes(mid);
@@ -149,6 +197,8 @@ export default function BillDetailScreen() {
       billTitle: `Tăng ${bill.round} — ${bill.title}`,
       place: bill.place,
       total,
+      hostLine: `${hostName}: ${formatVND(hostReceives)}`,
+      payAccount: bill.payAccount?.trim() || undefined,
       perMember: bill.memberIds.map((mid) => ({ name: memberName(mid), amount: allocation.amounts[mid] ?? 0 })),
       payerSummary:
         sumPaid > 0
@@ -521,28 +571,180 @@ export default function BillDetailScreen() {
         <InfoBanner message="Số tiền ghi nhận chưa khớp bill — kiểm tra lại phần 'Ai đã trả tiền quán?' để tính hoàn tiền chính xác." />
       )}
 
+      {/* Nhận tiền về đâu? */}
+      <SectionTitle>Nhận tiền về đâu? 🏦</SectionTitle>
+      <Card>
+        <Th size="caption" color="secondary">
+          Thêm ảnh QR nhận tiền (bank, MoMo, ZaloPay...) hoặc số tài khoản — sẽ hiện kèm trong ảnh bill khi bạn chia
+          sẻ, để cả nhóm chuyển tiền cho chủ tiệc cho nhanh.
+        </Th>
+
+        {/* Chủ tiệc */}
+        <Th size="caption" weight="medium" style={{ marginTop: Spacing.md }}>
+          Chủ tiệc (người nhận tiền)
+        </Th>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 6 }}>
+          {bill.memberIds.map((mid) => {
+            const isHost = mid === hostId;
+            return (
+              <Pressable
+                key={mid}
+                onPress={() => update({ hostId: mid })}
+                style={[
+                  styles.memberChip,
+                  {
+                    borderColor: isHost ? colors.warning : colors.border,
+                    backgroundColor: isHost ? colors.accentSoft : colors.card,
+                  },
+                ]}
+              >
+                <Ionicons name={isHost ? 'star' : 'star-outline'} size={14} color={colors.warning} />
+                <Th size="caption" weight={isHost ? 'bold' : 'normal'}>
+                  {memberName(mid)}
+                </Th>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {/* Ảnh QR */}
+        <Th size="caption" weight="medium" style={{ marginTop: Spacing.md }}>
+          Ảnh QR nhận tiền
+        </Th>
+        {bill.payQrUri ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, marginTop: 8 }}>
+            <Image source={{ uri: bill.payQrUri }} style={styles.qrPreview} />
+            <View style={{ gap: Spacing.sm }}>
+              <Badge text="Đã thêm QR ✓" tone="success" />
+              <Button
+                title="Đổi ảnh khác"
+                variant="ghost"
+                icon="image-outline"
+                onPress={() => void pickQr()}
+                style={{ marginTop: 4 }}
+              />
+              <Button title="Xoá QR" variant="danger" icon="trash-outline" onPress={() => update({ payQrUri: undefined })} />
+            </View>
+          </View>
+        ) : (
+          <Button
+            title="Chọn ảnh QR từ máy"
+            variant="secondary"
+            icon="qr-code-outline"
+            onPress={() => void pickQr()}
+            style={{ marginTop: 8 }}
+          />
+        )}
+
+        {/* Số tài khoản */}
+        <Th size="caption" weight="medium" style={{ marginTop: Spacing.md }}>
+          Hoặc số tài khoản
+        </Th>
+        <StyledInput
+          placeholder="VD: VCB 0123456789 - NGUYEN VAN A"
+          value={bill.payAccount ?? ''}
+          onChangeText={(t) => update({ payAccount: t })}
+          icon="card-outline"
+        />
+        <Th size="caption" color="muted" style={{ marginTop: 6 }}>
+          Số tiền chủ tiệc nhận: {formatVND(hostReceives)} (đã trừ phần của {hostName})
+        </Th>
+      </Card>
+
       {/* Chia sẻ & xoá */}
       <View style={{ flexDirection: 'row', gap: Spacing.md, marginTop: Spacing.xl }}>
-        <Button title="Chia sẻ bill" icon="share-social-outline" onPress={shareBill} style={{ flex: 1 }} />
         <Button
-          title="Xoá bill"
-          variant="danger"
-          icon="trash-outline"
-          onPress={() =>
-            Alert.alert('Xoá bill này?', 'Hành động không thể hoàn tác.', [
-              { text: 'Huỷ', style: 'cancel' },
-              {
-                text: 'Xoá',
-                style: 'destructive',
-                onPress: () => {
-                  deleteBill(bill.id);
-                  router.back();
-                },
-              },
-            ])
-          }
+          title={sharingImage ? 'Đang tạo ảnh...' : 'Chia sẻ ảnh bill'}
+          icon="image-outline"
+          onPress={shareBillImage}
+          disabled={sharingImage}
+          style={{ flex: 1.4 }}
+        />
+        <Button
+          title="Gửi tin nhắn"
+          variant="secondary"
+          icon="share-social-outline"
+          onPress={shareBill}
           style={{ flex: 1 }}
         />
+      </View>
+      <Button
+        title="Xoá bill"
+        variant="danger"
+        icon="trash-outline"
+        onPress={() =>
+          Alert.alert('Xoá bill này?', 'Hành động không thể hoàn tác.', [
+            { text: 'Huỷ', style: 'cancel' },
+            {
+              text: 'Xoá',
+              style: 'destructive',
+              onPress: () => {
+                deleteBill(bill.id);
+                router.back();
+              },
+            },
+          ])
+        }
+        style={{ marginTop: Spacing.md }}
+      />
+
+      {/* Thẻ bill dùng để chụp ảnh chia sẻ (ẩn ngoài màn hình) */}
+      <View style={styles.offscreen} pointerEvents="none" collapsable={false}>
+        <View ref={shareCardRef} collapsable={false} style={shareCard.card}>
+          <View style={shareCard.header}>
+            <Text style={shareCard.brand}>🍻 HÔM NAY NHẬU GÌ</Text>
+            <Text style={shareCard.outingName} numberOfLines={2}>
+              {outing.name}
+            </Text>
+            <Text style={shareCard.subTitle}>
+              Tăng {bill.round} — {bill.title}
+            </Text>
+            <Text style={shareCard.meta}>
+              {formatDate(outing.date)}
+              {bill.place ? ` • ${bill.place}` : ''}
+            </Text>
+          </View>
+
+          <View style={shareCard.totalRow}>
+            <Text style={shareCard.totalLabel}>TỔNG CHI PHÍ</Text>
+            <Text style={shareCard.totalValue}>{formatVND(total)}</Text>
+          </View>
+
+          <View style={shareCard.hostBox}>
+            <Text style={shareCard.hostLabel}>💰 Số tiền cần thanh toán cho chủ tiệc</Text>
+            <Text style={shareCard.hostName} numberOfLines={1}>
+              {hostName}
+            </Text>
+            <Text style={shareCard.hostAmount}>{formatVND(hostReceives)}</Text>
+          </View>
+
+          <Text style={shareCard.sectionTitle}>MỖI NGƯỜI CHỊU</Text>
+          {bill.memberIds.map((mid) => (
+            <View key={mid} style={shareCard.memberRow}>
+              <Text style={shareCard.memberName} numberOfLines={1}>
+                {memberName(mid)}
+              </Text>
+              <Text style={shareCard.memberAmount}>
+                {allocation?.ok ? formatVND(allocation.amounts[mid] ?? 0) : '—'}
+              </Text>
+            </View>
+          ))}
+
+          {bill.payAccount?.trim() ? (
+            <View style={shareCard.accountRow}>
+              <Text style={shareCard.accountText}>💳 {bill.payAccount.trim()}</Text>
+            </View>
+          ) : null}
+
+          {bill.payQrUri ? (
+            <View style={shareCard.qrWrap}>
+              <Image source={{ uri: bill.payQrUri }} style={shareCard.qrImage} resizeMode="contain" />
+              <Text style={shareCard.qrCaption}>Quét QR để chuyển tiền cho chủ tiệc</Text>
+            </View>
+          ) : null}
+
+          <Text style={shareCard.footer}>Chia bill chính xác bằng app Hôm nay nhậu gì 🍺</Text>
+        </View>
       </View>
     </Screen>
   );
@@ -607,4 +809,62 @@ const styles = StyleSheet.create({
     padding: 12,
     marginBottom: 8,
   },
+  qrPreview: { width: 140, height: 140, borderRadius: 12, backgroundColor: '#fff' },
+  offscreen: { position: 'absolute', left: -9999, top: 0 },
+});
+
+// Thẻ bill chụp thành ảnh để chia sẻ — nền tối cố định, số tiền nổi bật màu vàng
+const shareCard = StyleSheet.create({
+  card: {
+    width: 360,
+    backgroundColor: '#141B2E',
+    borderRadius: 18,
+    padding: 18,
+  },
+  header: { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.14)', paddingBottom: 12 },
+  brand: { color: '#FCD34D', fontSize: 12, fontWeight: '800', letterSpacing: 1.5 },
+  outingName: { color: '#FFFFFF', fontSize: 20, fontWeight: '800', marginTop: 6 },
+  subTitle: { color: 'rgba(255,255,255,0.85)', fontSize: 14, fontWeight: '600', marginTop: 2 },
+  meta: { color: 'rgba(255,255,255,0.55)', fontSize: 12, marginTop: 4 },
+  totalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
+  totalLabel: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontWeight: '700', letterSpacing: 1 },
+  totalValue: { color: '#FFFFFF', fontSize: 22, fontWeight: '800' },
+  hostBox: {
+    backgroundColor: '#FCD34D',
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 12,
+    alignItems: 'center',
+  },
+  hostLabel: { color: '#4A2B00', fontSize: 12, fontWeight: '700' },
+  hostName: { color: '#4A2B00', fontSize: 15, fontWeight: '800', marginTop: 2 },
+  hostAmount: { color: '#4A2B00', fontSize: 28, fontWeight: '900', marginTop: 2 },
+  sectionTitle: {
+    color: 'rgba(255,255,255,0.6)',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+    marginTop: 14,
+    marginBottom: 4,
+  },
+  memberRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 6,
+  },
+  memberName: { color: '#FFFFFF', fontSize: 15, flex: 1, marginRight: 8 },
+  memberAmount: { color: '#7DD3FC', fontSize: 15, fontWeight: '800' },
+  accountRow: {
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
+    borderRadius: 10,
+    padding: 10,
+    marginTop: 10,
+  },
+  accountText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  qrWrap: { alignItems: 'center', marginTop: 12 },
+  qrImage: { width: 170, height: 170, borderRadius: 12, backgroundColor: '#FFFFFF' },
+  qrCaption: { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 6 },
+  footer: { color: 'rgba(255,255,255,0.45)', fontSize: 11, textAlign: 'center', marginTop: 14 },
 });

@@ -3,7 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useRef, useState } from 'react';
-import { Alert, Image, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import {
@@ -98,6 +98,13 @@ export default function BillDetailScreen() {
   const shareBillImage = async () => {
     if (!allocation || !allocation.ok) {
       Alert.alert('Chưa chia hợp lệ', 'Hãy sửa lỗi phân bổ trước khi chia sẻ bill.');
+      return;
+    }
+    if (Platform.OS === 'web') {
+      Alert.alert(
+        'Chia sẻ ảnh',
+        'Tính năng tạo ảnh bill chỉ dùng được trên app điện thoại. Trên web, hãy dùng nút "Gửi tin nhắn" nhé.',
+      );
       return;
     }
     setSharingImage(true);
@@ -217,6 +224,12 @@ export default function BillDetailScreen() {
       })),
     });
     try {
+      if (Platform.OS === 'web') {
+        // Web không có sheet chia sẻ hệ thống — sao chép vào clipboard cho tiện
+        await navigator.clipboard.writeText(message);
+        Alert.alert('Đã sao chép tin nhắn', 'Nội dung bill đã nằm trong bộ nhớ tạm — dán vào Zalo/Messenger để gửi.');
+        return;
+      }
       await Share.share({ message });
     } catch {
       // Người dùng huỷ chia sẻ — không cần xử lý

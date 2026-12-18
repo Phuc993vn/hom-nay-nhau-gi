@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image as ExpoImage } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
@@ -369,7 +370,11 @@ export default function CookScreen() {
                   onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: m.recipe.id } })}
                 >
                   <View style={{ flexDirection: 'row', gap: 12 }}>
-                    <Text style={{ fontSize: 34 }}>{m.recipe.emoji}</Text>
+                    {m.recipe.image ? (
+                      <ExpoImage source={{ uri: m.recipe.image }} style={styles.cardThumb} contentFit="cover" transition={150} />
+                    ) : (
+                      <Text style={{ fontSize: 34 }}>{m.recipe.emoji}</Text>
+                    )}
                     <View style={{ flex: 1 }}>
                       <Th size="body" weight="bold">
                         {m.recipe.name}
@@ -418,7 +423,7 @@ export default function CookScreen() {
       )}
 
       <Th size="caption" color="muted" style={{ textAlign: 'center', marginTop: Spacing.lg }}>
-        Gợi ý dựa trên 26 công thức mẫu. Món AI tạo riêng sẽ xuất hiện khi bạn cấu hình dịch vụ AI.
+        Gợi ý dựa trên công thức mẫu có sẵn trong app. Món AI tạo riêng sẽ xuất hiện khi bạn cấu hình dịch vụ AI.
       </Th>
     </Screen>
   );
@@ -427,4 +432,5 @@ export default function CookScreen() {
 const styles = StyleSheet.create({
   photoPreview: { width: 84, height: 84, borderRadius: 12 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  cardThumb: { width: 62, height: 62, borderRadius: 12 },
 });

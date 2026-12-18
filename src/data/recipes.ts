@@ -9,6 +9,10 @@
 
 import { RECIPES_MORE } from './recipes-more';
 import { RECIPES_REGIONS } from './recipes-regions';
+import { RECIPES_SEED_A } from './recipes-seed-a';
+import { RECIPES_SEED_B } from './recipes-seed-b';
+import { RECIPES_SEED_C } from './recipes-seed-c';
+import { RECIPES_SEED_D } from './recipes-seed-d';
 import { RECIPE_IMAGES } from './recipe-images';
 
 export interface RecipeIngredient {
@@ -505,10 +509,16 @@ const RECIPES_BASE: Recipe[] = [
   },
 ];
 
-/** Danh sách món đầy đủ: 11 món nền tảng + 15 món bổ sung + 18 món vùng miền (+ ảnh thật nếu có) */
-export const RECIPES: Recipe[] = [...RECIPES_BASE, ...RECIPES_MORE, ...RECIPES_REGIONS].map((r) =>
-  RECIPE_IMAGES[r.id] ? { ...r, image: RECIPE_IMAGES[r.id] } : r,
-);
+/** Danh sách món đầy đủ: món nền tảng + bổ sung + vùng miền + 3 đợt mở rộng (+ ảnh thật nếu có) */
+export const RECIPES: Recipe[] = [
+  ...RECIPES_BASE,
+  ...RECIPES_MORE,
+  ...RECIPES_REGIONS,
+  ...RECIPES_SEED_A,
+  ...RECIPES_SEED_B,
+  ...RECIPES_SEED_C,
+  ...RECIPES_SEED_D,
+].map((r) => (RECIPE_IMAGES[r.id] ? { ...r, image: RECIPE_IMAGES[r.id] } : r));
 
 /** Món kèm đơn giản: muối tiêu chanh — hiển thị kèm để gợi ý, không cần công thức dài */
 export const SIDE_SUGGESTIONS: Record<string, { name: string; emoji: string; note: string }> = {

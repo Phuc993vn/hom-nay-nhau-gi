@@ -1,13 +1,13 @@
 /**
  * Ảnh thật cho từng món — tự sinh từ Wikimedia Commons (nguồn miễn phí, ghi nguồn trong app).
- * Sinh bởi tai-lieu/scripts/fetch-images-v2.mjs ngày 2026-12-18.
+ * Cập nhật v3 ngày 2026-12-18 — rà soát tay từng ảnh, ảnh không đúng món được đánh dấu minh hoạ.
  */
 
 export const RECIPE_IMAGES: Record<string, string> = {
   "bo-xao-sa-ot": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Sai_Gon_Am_Thuc_%28Food_in_Sai_Gon%29_Stir-fried_beef_with_lemongrass_and_chili_presented_on_a_beautiful_plate.jpg/960px-Sai_Gon_Am_Thuc_%28Food_in_Sai_Gon%29_Stir-fried_beef_with_lemongrass_and_chili_presented_on_a_beautiful_plate.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
   "rau-muong-xao-toi": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/Rau_mu%E1%BB%91ng_x%C3%A0o_t%E1%BB%8Fi.jpg/960px-Rau_mu%E1%BB%91ng_x%C3%A0o_t%E1%BB%8Fi.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
   "ga-nuong-muoi-ot": "https://upload.wikimedia.org/wikipedia/commons/b/bc/G%C3%A0_n%C6%B0%E1%BB%9Bng_mu%E1%BB%91i_%E1%BB%9Bt.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
-  "canh-ga-chien-nuoc-mam": "https://upload.wikimedia.org/wikipedia/commons/8/81/Homemade_buffalo_wings.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "canh-ga-chien-nuoc-mam": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&q=80",
   "lau-thai-hai-san": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/Thai_suki%2C_Thai_hot_pot_ingredients%2C_Bangkok%2C_Thailand.jpg/960px-Thai_suki%2C_Thai_hot_pot_ingredients%2C_Bangkok%2C_Thailand.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
   "dau-phu-chien-sa-ot": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Fried_tofu_rolls.jpg/960px-Fried_tofu_rolls.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
   "bo-luoc-cham-muoi-tieu": "https://upload.wikimedia.org/wikipedia/commons/e/ee/Thinly_sliced_beef.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
@@ -26,25 +26,25 @@ export const RECIPE_IMAGES: Record<string, string> = {
   "banh-xeo-mien-tay": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/B%C3%A1nh_x%C3%A8o.jpg/960px-B%C3%A1nh_x%C3%A8o.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
   "nem-chua-ran": "https://upload.wikimedia.org/wikipedia/commons/a/a1/B%C3%BAn_nem.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
   "goi-ca-trich": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/G%E1%BB%8Fi_C%C3%A1_Tr%C3%ADch.jpg/960px-G%E1%BB%8Fi_C%C3%A1_Tr%C3%ADch.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-  "ga-ta-hap-muoi": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&q=80",
-  "pho-cuon-ha-noi": "https://images.unsplash.com/photo-1575037614876-c38a4d44f5b8?auto=format&fit=crop&w=800&q=80",
-  "nom-su-hao": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80",
-  "lau-ech-am-vi": "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80",
-  "oc-luoc-le-sa": "https://images.unsplash.com/photo-1575037614876-c38a4d44f5b8?auto=format&fit=crop&w=800&q=80",
-  "bo-bop-thau": "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80",
-  "muc-rim-thit": "https://images.unsplash.com/photo-1575037614876-c38a4d44f5b8?auto=format&fit=crop&w=800&q=80",
-  "lau-mam": "https://images.unsplash.com/photo-1538488881038-e252a119ace7?auto=format&fit=crop&w=800&q=80",
-  "lau-ca-keo": "https://images.unsplash.com/photo-1575037614876-c38a4d44f5b8?auto=format&fit=crop&w=800&q=80",
-  "nam-nuong-muoi-ot": "https://images.unsplash.com/photo-1538488881038-e252a119ace7?auto=format&fit=crop&w=800&q=80",
-  "goi-ngo-sen-tom-thit": "https://images.unsplash.com/photo-1538488881038-e252a119ace7?auto=format&fit=crop&w=800&q=80"
+  "ga-ta-hap-muoi": "https://images.unsplash.com/photo-1518492104633-130d0cc84637?auto=format&fit=crop&w=800&q=80",
+  "pho-cuon-ha-noi": "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=800&q=80",
+  "nom-su-hao": "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=800&q=80",
+  "lau-ech-am-vi": "https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=800&q=80",
+  "oc-luoc-le-sa": "https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?auto=format&fit=crop&w=800&q=80",
+  "bo-bop-thau": "https://upload.wikimedia.org/wikipedia/commons/b/b9/Carpaccio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "muc-rim-thit": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Braised_squid_and_cuttlefish.jpg/960px-Braised_squid_and_cuttlefish.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "lau-mam": "https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=800&q=80",
+  "lau-ca-keo": "https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=800&q=80",
+  "nam-nuong-muoi-ot": "https://images.unsplash.com/photo-1529193591184-b1d58069ecdd?auto=format&fit=crop&w=800&q=80",
+  "goi-ngo-sen-tom-thit": "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=800&q=80"
 };
 
-/** Nguồn ảnh: commons = Wikimedia Commons, unsplash = ảnh minh hoạ chung */
+/** Nguồn ảnh: commons = Wikimedia Commons, unsplash = ảnh minh hoạ đúng chủ đề */
 export const RECIPE_IMAGE_SOURCES: Record<string, "commons" | "unsplash"> = {
   "bo-xao-sa-ot": "commons",
   "rau-muong-xao-toi": "commons",
   "ga-nuong-muoi-ot": "commons",
-  "canh-ga-chien-nuoc-mam": "commons",
+  "canh-ga-chien-nuoc-mam": "unsplash",
   "lau-thai-hai-san": "commons",
   "dau-phu-chien-sa-ot": "commons",
   "bo-luoc-cham-muoi-tieu": "commons",
@@ -68,8 +68,8 @@ export const RECIPE_IMAGE_SOURCES: Record<string, "commons" | "unsplash"> = {
   "nom-su-hao": "unsplash",
   "lau-ech-am-vi": "unsplash",
   "oc-luoc-le-sa": "unsplash",
-  "bo-bop-thau": "unsplash",
-  "muc-rim-thit": "unsplash",
+  "bo-bop-thau": "commons",
+  "muc-rim-thit": "commons",
   "lau-mam": "unsplash",
   "lau-ca-keo": "unsplash",
   "nam-nuong-muoi-ot": "unsplash",

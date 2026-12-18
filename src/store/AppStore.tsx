@@ -274,7 +274,11 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         dispatch({ type: 'removeMember', outingId, memberId });
       },
       addRound(outingId, opts) {
-        const round = (state.bills.filter((b) => b.outingId === outingId).length || 0) + 1;
+        // Số tăng = max(số tăng hiện có) + 1 — xoá tăng giữa chừng vẫn tạo tiếp không trùng số
+        const maxRound = state.bills
+          .filter((b) => b.outingId === outingId)
+          .reduce((mx, b) => Math.max(mx, b.round), 0);
+        const round = maxRound + 1;
         const bill = emptyBill(outingId, round, opts.title || `Tăng ${round}`, opts.memberIds, opts.place);
         bill.splitMode = opts.splitMode ?? 'even';
         dispatch({ type: 'addRound', bill });

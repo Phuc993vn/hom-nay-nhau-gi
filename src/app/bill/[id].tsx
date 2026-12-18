@@ -682,18 +682,25 @@ export default function BillDetailScreen() {
         />
       </View>
       <Button
-        title="Xoá bill"
+        title="Xoá bill (xoá sạch, không lưu lại)"
         variant="danger"
         icon="trash-outline"
         onPress={() =>
-          Alert.alert('Xoá bill này?', 'Hành động không thể hoàn tác.', [
+          Alert.alert('Xoá bill này?', 'Bill cùng toàn bộ số tiền, người chia và trạng thái sẽ bị XOÁ SẠCH — không lưu lại gì. Sau đó bạn có thể tạo bill mới thoải mái.', [
             { text: 'Huỷ', style: 'cancel' },
             {
-              text: 'Xoá',
+              text: 'Xoá sạch',
               style: 'destructive',
               onPress: () => {
                 deleteBill(bill.id);
-                router.back();
+                // Quay về buổi nhậu cha bằng replace — không để lại màn hình của bill đã xoá
+                setTimeout(() => {
+                  try {
+                    router.replace({ pathname: '/outing/[id]', params: { id: bill.outingId } });
+                  } catch {
+                    router.back();
+                  }
+                }, 50);
               },
             },
           ])

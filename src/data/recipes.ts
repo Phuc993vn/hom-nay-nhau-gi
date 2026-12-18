@@ -8,6 +8,8 @@
  */
 
 import { RECIPES_MORE } from './recipes-more';
+import { RECIPES_REGIONS } from './recipes-regions';
+import { RECIPE_IMAGES } from './recipe-images';
 
 export interface RecipeIngredient {
   name: string;
@@ -24,12 +26,25 @@ export interface RecipeIngredient {
 
 export type Method = 'Xào' | 'Nướng' | 'Chiên' | 'Hấp/Luộc' | 'Lẩu' | 'Gỏi' | 'Kho' | 'Cháo/Nước';
 export type MainKind = 'meat' | 'seafood' | 'veg';
+/** Vùng miền đặc trưng của món — dùng để lọc gợi ý theo miền */
+export type Region = 'Bắc' | 'Trung' | 'Nam' | 'Tây' | 'Đông' | 'Toàn quốc';
+export const REGION_LABELS: { id: Region; label: string; emoji: string }[] = [
+  { id: 'Bắc', label: 'Miền Bắc', emoji: '🏔️' },
+  { id: 'Trung', label: 'Miền Trung', emoji: '🏯' },
+  { id: 'Nam', label: 'Miền Nam', emoji: '🌴' },
+  { id: 'Tây', label: 'Miền Tây', emoji: '🛶' },
+  { id: 'Đông', label: 'Miền Đông', emoji: '🌊' },
+  { id: 'Toàn quốc', label: 'Toàn quốc', emoji: '🇻🇳' },
+];
 
 export interface Recipe {
   id: string;
   name: string;
   emoji: string;
   intro: string;
+  region: Region;
+  /** Ảnh thật của món (Wikimedia Commons / nguồn miễn phí) — thiếu thì dùng emoji */
+  image?: string;
   tags: string[];
   method: Method;
   mainKind: MainKind;
@@ -53,6 +68,7 @@ const RECIPES_BASE: Recipe[] = [
     id: 'bo-xao-sa-ot',
     name: 'Bò xào sả ớt',
     emoji: '🥩',
+    region: 'Toàn quốc',
     intro:
       'Món nhậu kinh điển khó cưỡng: thịt bò mềm ngọt, sả ớt thơm nồng, xào lửa lớn trong vài phút. Ăn nóng cùng bia lạnh thì hết ý kiến.',
     tags: ['Bình dân', 'Đãi bạn bè', 'Nấu nhanh'],
@@ -97,6 +113,7 @@ const RECIPES_BASE: Recipe[] = [
     id: 'rau-muong-xao-toi',
     name: 'Rau muống xào tỏi',
     emoji: '🥬',
+    region: 'Toàn quốc',
     intro: 'Món rau "quốc dân" của mọi bàn nhậu: giòn xanh, thơm mùi tỏi, làm nhanh chưa đầy 10 phút.',
     tags: ['Bình dân', 'Tiết kiệm', 'Nấu nhanh', 'Rau củ'],
     method: 'Xào',
@@ -134,6 +151,7 @@ const RECIPES_BASE: Recipe[] = [
     id: 'bo-xao-rau-muong',
     name: 'Bò xào rau muống',
     emoji: '🍖',
+    region: 'Toàn quốc',
     intro: 'Giữ vị bò xào sả ớt nhưng thanh hơn với rau muống giòn ngọt — có thể gộp từ nguyên liệu của 2 món trên.',
     tags: ['Bình dân', 'Nấu nhanh'],
     method: 'Xào',
@@ -170,6 +188,7 @@ const RECIPES_BASE: Recipe[] = [
     id: 'ga-nuong-muoi-ot',
     name: 'Gà nướng muối ớt',
     emoji: '🍗',
+    region: 'Toàn quốc',
     intro: 'Da gà giòn rụm, thịt mọng nước, muối ớt mặn cay đậm đà — món "kéo" cả xóm khi mở nắp nồi chiên không dầu.',
     tags: ['Đãi bạn bè'],
     method: 'Nướng',
@@ -209,6 +228,7 @@ const RECIPES_BASE: Recipe[] = [
     id: 'canh-ga-chien-nuoc-mam',
     name: 'Cánh gà chiên nước mắm',
     emoji: '🍯',
+    region: 'Nam',
     intro: 'Cánh gà vàng ruộm, sốt nước mắm đường keo đẹp, mặn ngọt vừa ăn — hao bia phải biết.',
     tags: ['Bình dân', 'Đãi bạn bè', 'Nấu nhanh'],
     method: 'Chiên',
@@ -248,6 +268,7 @@ const RECIPES_BASE: Recipe[] = [
     id: 'lau-ga-la-e',
     name: 'Lẩu gà lá é',
     emoji: '🍲',
+    region: 'Trung',
     intro: 'Nước lẩu ngọt thanh vị gà, lá é thơm đặc trưng kiểu Tây Bắc — 6–8 người quây quần vừa ăn vừa lau (lẩu).',
     tags: ['Đãi bạn bè'],
     method: 'Lẩu',
@@ -290,6 +311,7 @@ const RECIPES_BASE: Recipe[] = [
     id: 'goi-ga-xe-phay',
     name: 'Gỏi gà xé phay',
     emoji: '🥗',
+    region: 'Toàn quốc',
     intro: 'Khai vị chua ngọt mát lành: gà xé dai dai, bắp cải giòn, đậu phộng béo bùi — món mở màn cho buổi nhậu.',
     tags: ['Đãi bạn bè', 'Tiết kiệm'],
     method: 'Gỏi',
@@ -332,6 +354,7 @@ const RECIPES_BASE: Recipe[] = [
     id: 'ngheu-xao-bo-toi',
     name: 'Nghêu xào bơ tỏi',
     emoji: '🦪',
+    region: 'Nam',
     intro: 'Nghêu mọng nước, bơ thơm lừng, tép tỏi vàng — chan nước sốt với bánh mì hoặc ăn không cũng nghiện.',
     tags: ['Bình dân', 'Nấu nhanh'],
     method: 'Xào',
@@ -371,6 +394,7 @@ const RECIPES_BASE: Recipe[] = [
     id: 'muc-nuong-sa-te',
     name: 'Mực nướng sa tế',
     emoji: '🐙',
+    region: 'Nam',
     intro: 'Mực tươi nướng vàng, quết sa tế cay xé lưỡi — món "gọi thêm bia" kinh điển của quán nhậu ven đường.',
     tags: ['Đãi bạn bè'],
     method: 'Nướng',
@@ -409,6 +433,7 @@ const RECIPES_BASE: Recipe[] = [
     id: 'dau-phu-chien-sa-ot',
     name: 'Đậu phụ chiên sả ớt',
     emoji: '🧈',
+    region: 'Toàn quốc',
     intro: 'Món chay mặn mà cho bàn nhậu có bạn ăn chay: đậu vàng giòn ngoài, mềm trong, sả ớt thơm cay.',
     tags: ['Bình dân', 'Tiết kiệm', 'Rau củ'],
     method: 'Chiên',
@@ -444,6 +469,7 @@ const RECIPES_BASE: Recipe[] = [
     id: 'bo-luoc-cham-muoi-tieu',
     name: 'Bắp bò luộc chấm muối tiêu',
     emoji: '🥩',
+    region: 'Bắc',
     intro: 'Tinh tế trong đơn giản: bắp bò luộc chín tới, thái mỏng chấm muối tiêu chanh ớt — chuẩn vị nhậu nhẹ đầu buổi.',
     tags: ['Bình dân', 'Đãi bạn bè', 'Ít dầu mỡ'],
     method: 'Hấp/Luộc',
@@ -479,8 +505,10 @@ const RECIPES_BASE: Recipe[] = [
   },
 ];
 
-/** Danh sách món đầy đủ: 11 món nền tảng + 15 món bổ sung */
-export const RECIPES: Recipe[] = [...RECIPES_BASE, ...RECIPES_MORE];
+/** Danh sách món đầy đủ: 11 món nền tảng + 15 món bổ sung + 18 món vùng miền (+ ảnh thật nếu có) */
+export const RECIPES: Recipe[] = [...RECIPES_BASE, ...RECIPES_MORE, ...RECIPES_REGIONS].map((r) =>
+  RECIPE_IMAGES[r.id] ? { ...r, image: RECIPE_IMAGES[r.id] } : r,
+);
 
 /** Món kèm đơn giản: muối tiêu chanh — hiển thị kèm để gợi ý, không cần công thức dài */
 export const SIDE_SUGGESTIONS: Record<string, { name: string; emoji: string; note: string }> = {

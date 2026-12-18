@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -6,8 +7,10 @@ import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Badge, Button, Card, EmptyState, Screen, SectionTitle, Th } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { getRecipe, SIDE_SUGGESTIONS } from '@/data/recipes';
+import { RECIPE_IMAGE_SOURCES } from '@/data/recipe-images';
 import { useTheme } from '@/hooks/use-theme';
 import { formatMinutes, formatVND, scaleQty } from '@/lib/format';
+import { findIngredientImage } from '@/lib/ingredient-image';
 import { useAppStore } from '@/store/AppStore';
 
 export default function RecipeDetailScreen() {
@@ -55,11 +58,24 @@ export default function RecipeDetailScreen() {
     <Screen variant="cook">
       {/* Hero */}
       <Card style={{ alignItems: 'center' }}>
-        <View style={[styles.heroEmoji, { backgroundColor: colors.primarySoft }]}>
-          <Text style={{ fontSize: 56 }}>{recipe.emoji}</Text>
-        </View>
+        {recipe.image ? (
+          <Image source={{ uri: recipe.image }} style={styles.heroImage} contentFit="cover" transition={200} />
+        ) : (
+          <View style={[styles.heroEmoji, { backgroundColor: colors.primarySoft }]}>
+            <Text style={{ fontSize: 56 }}>{recipe.emoji}</Text>
+          </View>
+        )}
         <View style={{ alignItems: 'center', marginTop: Spacing.md }}>
-          <Badge text={`Ảnh minh hoạ — dữ liệu mẫu`} tone="neutral" />
+          <Badge
+            text={
+              recipe.image
+                ? RECIPE_IMAGE_SOURCES[recipe.id] === 'commons'
+                  ? 'Ảnh thật — nguồn Wikimedia Commons'
+                  : 'Ảnh minh hoạ'
+                : 'Chưa có ảnh — dữ liệu mẫu'
+            }
+            tone="neutral"
+          />
         </View>
         <Th size="h1" weight="bold" style={{ textAlign: 'center', marginTop: Spacing.md }}>
           {recipe.name}
@@ -68,6 +84,7 @@ export default function RecipeDetailScreen() {
           {recipe.intro}
         </Th>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: Spacing.md }}>
+          <Badge text={`📍 ${recipe.region}`} tone="info" />
           <Badge text={recipe.method} tone="primary" />
           <Badge text={recipe.difficulty} tone="info" />
           <Badge text={recipe.spicy === 0 ? 'Không cay' : recipe.spicy === 1 ? 'Cay vừa 🌶️' : 'Cay đậm 🌶️🌶️'} tone="warning" />
@@ -142,24 +159,31 @@ export default function RecipeDetailScreen() {
       {/* Nguyên liệu */}
       <SectionTitle>Nguyên liệu (cho {servings} người)</SectionTitle>
       <Card>
-        {recipe.ingredients.map((ing, i) => (
-          <View key={i} style={[styles.ingRow, { borderBottomWidth: i === recipe.ingredients.length - 1 ? 0 : 1, borderBottomColor: colors.border }]}>
-            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Ionicons
-                name={ing.staple ? 'checkmark-done' : ing.essential ? 'star' : 'ellipse'}
-                size={14}
-                color={ing.staple ? colors.success : ing.essential ? colors.warning : colors.textMuted}
-              />
-              <Th size="body">
-                {ing.name}
-                {ing.optional ? ' (tuỳ thích)' : ''}
+        {recipe.ingredients.map((ing, i) => {
+          const ingImg = findIngredientImage(ing.name);
+          return (
+            <View key={i} style={[styles.ingRow, { borderBottomWidth: i === recipe.ingredients.length - 1 ? 0 : 1, borderBottomColor: colors.border }]}>
+              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                {ingImg ? (
+                  <Image source={{ uri: ingImg }} style={styles.ingThumb} contentFit="cover" transition={150} />
+                ) : (
+                  <Ionicons
+                    name={ing.staple ? 'checkmark-done' : ing.essential ? 'star' : 'ellipse'}
+                    size={14}
+                    color={ing.staple ? colors.success : ing.essential ? colors.warning : colors.textMuted}
+                  />
+                )}
+                <Th size="body">
+                  {ing.name}
+                  {ing.optional ? ' (tuỳ thích)' : ''}
+                </Th>
+              </View>
+              <Th size="body" weight="bold">
+                {scaleQty(ing.qty, factor)} {ing.unit}
               </Th>
             </View>
-            <Th size="body" weight="bold">
-              {scaleQty(ing.qty, factor)} {ing.unit}
-            </Th>
-          </View>
-        ))}
+          );
+        })}
         <Th size="caption" color="muted" style={{ marginTop: Spacing.md }}>
           ⭐ nguyên liệu chính • ✅ gia vị thường có sẵn trong bếp
         </Th>
@@ -256,6 +280,8 @@ export default function RecipeDetailScreen() {
 
 const styles = StyleSheet.create({
   heroEmoji: { width: 110, height: 110, borderRadius: 55, alignItems: 'center', justifyContent: 'center' },
+  heroImage: { width: '100%', height: 210, borderRadius: 14 },
+  ingThumb: { width: 36, height: 36, borderRadius: 9 },
   servingBtn: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   servingQuick: { borderWidth: 1, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
   ingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, gap: 8 },

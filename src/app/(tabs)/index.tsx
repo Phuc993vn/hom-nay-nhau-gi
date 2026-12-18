@@ -4,37 +4,16 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet as RNStyleSheet, Text, View } from 'react-native';
 
 import { Badge, Button, Card, Field, MoneyInput, Screen, SectionTitle, Th } from '@/components/ui';
+import { RecipeRow } from '@/components/RecipeRow';
 import { SubmergedBanner } from '@/components/SubmergedBanner';
 import { setVibe, useTheme } from '@/hooks/use-theme';
 import { VIBE_OPTIONS } from '@/theme/vibes';
 import { Spacing } from '@/constants/theme';
 import { type Recipe } from '@/data/recipes';
 import { dailySuggestions } from '@/lib/dailySuggest';
-import { formatDate, formatMinutes, formatShort, formatVND } from '@/lib/format';
+import { formatDate, formatShort, formatVND } from '@/lib/format';
 import { suggestMenu } from '@/lib/recipeMatch';
 import { getOutingBills, useAppStore } from '@/store/AppStore';
-
-function RecipeMiniCard({ recipe }: { recipe: Recipe }) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: recipe.id } })}
-      style={({ pressed }) => [styles.miniCard, { borderColor: colors.border, backgroundColor: colors.background }, pressed && { opacity: 0.7 }]}
-    >
-      <Text style={{ fontSize: 30 }}>{recipe.emoji}</Text>
-      <View style={{ flex: 1 }}>
-        <Th size="body" weight="bold">
-          {recipe.name}
-        </Th>
-        <Th size="caption" color="secondary">
-          {recipe.method} • {formatMinutes(recipe.prepMinutes + recipe.cookMinutes)} •{' '}
-          {formatVND(recipe.costPerServing)}/người
-        </Th>
-      </View>
-      <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-    </Pressable>
-  );
-}
 
 export default function HomeScreen() {
   const { colors, vibe } = useTheme();
@@ -42,24 +21,13 @@ export default function HomeScreen() {
   const [people, setPeople] = useState(4);
   const [budget, setBudget] = useState(500000);
   const [menu, setMenu] = useState<ReturnType<typeof suggestMenu> | null>(null);
-  // Gợi ý 5 món mỗi ngày — bộ đầu của ngày hiện sẵn, "Xem thêm" nối thêm bộ mới
-  const [dailyOffset, setDailyOffset] = useState(0);
-  const [dailyPicks, setDailyPicks] = useState<Recipe[]>(() => dailySuggestions(new Date(), 5, 0));
+  // 5 món gợi ý đầu của ngày — "Xem thêm" mở trang gợi ý đầy đủ (30 món + thêm 10)
+  const [dailyPicks] = useState<Recipe[]>(() => dailySuggestions(new Date(), 5, 0));
 
   const recentOutings = useMemo(() => state.outings.slice(0, 3), [state.outings]);
 
   const g = () => {
     setMenu(suggestMenu({ budget, people }));
-  };
-
-  const showMoreDaily = () => {
-    const next = dailyOffset + 1;
-    const more = dailySuggestions(new Date(), 5, next);
-    setDailyOffset(next);
-    setDailyPicks((prev) => {
-      const seen = new Set(prev.map((r) => r.id));
-      return [...prev, ...more.filter((r) => !seen.has(r.id))];
-    });
   };
 
   return (
@@ -108,18 +76,18 @@ export default function HomeScreen() {
           </View>
         </View>
         <Th size="caption" color="secondary">
-          5 món đổi mới mỗi ngày — bấm nút Xem thêm nếu chưa ưng ý.
+          5 món đổi mới mỗi ngày — bấm Xem thêm để mở trang gợi ý đầy đủ (30 món + thêm 10 mỗi lần).
         </Th>
         <View style={{ marginTop: Spacing.md }}>
           {dailyPicks.map((r) => (
-            <RecipeMiniCard key={r.id} recipe={r} />
+            <RecipeRow key={r.id} recipe={r} showRegion />
           ))}
         </View>
         <Button
           title="Xem thêm gợi ý"
           variant="secondary"
-          icon="refresh-outline"
-          onPress={showMoreDaily}
+          icon="add-circle-outline"
+          onPress={() => router.push('/suggestions')}
           style={{ marginTop: Spacing.md }}
         />
       </Card>
@@ -180,10 +148,10 @@ export default function HomeScreen() {
               />
             </View>
             <View style={{ marginTop: Spacing.md }}>
-              {menu.main ? <RecipeMiniCard recipe={menu.main} /> : null}
-              {menu.appetizer ? <RecipeMiniCard recipe={menu.appetizer} /> : null}
-              {menu.veg ? <RecipeMiniCard recipe={menu.veg} /> : null}
-              {menu.extra ? <RecipeMiniCard recipe={menu.extra} /> : null}
+              {menu.main ? <RecipeRow recipe={menu.main} showRegion /> : null}
+              {menu.appetizer ? <RecipeRow recipe={menu.appetizer} showRegion /> : null}
+              {menu.veg ? <RecipeRow recipe={menu.veg} showRegion /> : null}
+              {menu.extra ? <RecipeRow recipe={menu.extra} showRegion /> : null}
             </View>
             <Th size="caption" color="muted">
               Tổng ước tính: {formatVND(menu.totalCost)} (chi phí mẫu, chưa gồm gia vị sẵn có)
@@ -321,14 +289,5 @@ const styles = RNStyleSheet.create({
     padding: Spacing.md,
     alignItems: 'center',
     gap: 4,
-  },
-  miniCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 10,
-    marginBottom: 8,
   },
 });

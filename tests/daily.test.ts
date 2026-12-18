@@ -22,23 +22,17 @@ describe('Gợi ý 5 món mỗi ngày', () => {
     assert.equal(new Set(picks.map((r) => r.id)).size, 5, 'trùng món trong 1 bộ');
   });
 
-  it('Các bộ "xem thêm" không lặp món cho tới khi hết 26 món', () => {
+  it('Các bộ "xem thêm" không lặp món cho tới khi hết toàn bộ món', () => {
     const d = new Date(2026, 5, 1);
-    const seen: string[] = [];
-    const fullSets = Math.floor(RECIPES.length / 5); // 5 bộ đầu: 25 món, không trùng
-    for (let offset = 0; offset < fullSets; offset++) {
+    const sets = Math.ceil(RECIPES.length / 5);
+    const allSeen = new Set<string>();
+    for (let offset = 0; offset < sets; offset++) {
       const batch = dailySuggestions(d, 5, offset);
-      batch.forEach((r) => seen.push(r.id));
+      assert.equal(batch.length, 5, `bộ ${offset} không đủ 5 món`);
+      assert.equal(new Set(batch.map((r) => r.id)).size, 5, `bộ ${offset} trùng món trong bộ`);
+      batch.forEach((r) => allSeen.add(r.id));
     }
-    assert.equal(seen.length, 25);
-    assert.equal(new Set(seen).size, 25, 'có món bị lặp trước khi hết danh sách');
-    // Bộ cuối (offset 5): món thứ 26 + mượn 4 món từ đầu cho đủ 5
-    const last = dailySuggestions(d, 5, fullSets);
-    assert.equal(last.length, 5);
-    assert.equal(new Set(last.map((r) => r.id)).size, 5, 'bộ cuối trùng món trong bộ');
-    const remaining = RECIPES.map((r) => r.id).filter((id) => !seen.includes(id));
-    assert.equal(remaining.length, 1);
-    assert.ok(last.some((r) => r.id === remaining[0]), 'món cuối cùng phải xuất hiện trong bộ cuối');
+    assert.equal(allSeen.size, RECIPES.length, 'xem hết các bộ phải thấy đủ mọi món');
   });
 
   it('Xem thêm vòng lại từ đầu khi đã hết món mới', () => {

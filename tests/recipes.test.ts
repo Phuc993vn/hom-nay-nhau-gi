@@ -1,15 +1,35 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { INGREDIENT_CATALOG, RECIPES, SIDE_SUGGESTIONS, getRecipe } from '../src/data/recipes';
+import {
+  INGREDIENT_CATALOG,
+  RECIPES,
+  SIDE_SUGGESTIONS,
+  getRecipe,
+  type Region,
+} from '../src/data/recipes';
 import { INGREDIENT_GROUPS } from '../src/data/recipes-more';
 import { matchRecipe } from '../src/lib/recipeMatch';
 
+const VALID_REGIONS: Region[] = ['Bắc', 'Trung', 'Nam', 'Tây', 'Đông', 'Toàn quốc'];
+
 describe('Toàn vẹn dữ liệu công thức', () => {
-  it('Có đủ 26 món và id không trùng', () => {
-    assert.equal(RECIPES.length, 26);
+  it('Có đủ 44 món và id không trùng', () => {
+    assert.equal(RECIPES.length, 44);
     const ids = RECIPES.map((r) => r.id);
     assert.equal(new Set(ids).size, ids.length, 'id món bị trùng');
+  });
+
+  it('Mọi món đều có vùng miền hợp lệ và đủ món cho từng miền', () => {
+    for (const r of RECIPES) {
+      assert.ok(VALID_REGIONS.includes(r.region), `${r.id}: vùng miền "${r.region}" không hợp lệ`);
+    }
+    const countBy = (region: Region) => RECIPES.filter((r) => r.region === region).length;
+    assert.ok(countBy('Bắc') >= 5, 'miền Bắc cần tối thiểu 5 món');
+    assert.ok(countBy('Trung') >= 5, 'miền Trung cần tối thiểu 5 món');
+    assert.ok(countBy('Tây') >= 5, 'miền Tây cần tối thiểu 5 món');
+    assert.ok(countBy('Đông') >= 3, 'miền Đông cần tối thiểu 3 món');
+    assert.ok(countBy('Nam') >= 5, 'miền Nam cần tối thiểu 5 món');
   });
 
   it('Mọi món có nguyên liệu và các bước nấu', () => {

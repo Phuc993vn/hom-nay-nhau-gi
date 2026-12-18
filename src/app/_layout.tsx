@@ -33,6 +33,7 @@ export default function RootLayout() {
           }}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="suggestions" options={{ title: 'Gợi ý hôm nay' }} />
           <Stack.Screen name="outing/new" options={{ title: 'Tạo buổi nhậu' }} />
           <Stack.Screen name="outing/[id]" options={{ title: 'Buổi nhậu' }} />
           <Stack.Screen name="bill/[id]" options={{ title: 'Chia bill' }} />

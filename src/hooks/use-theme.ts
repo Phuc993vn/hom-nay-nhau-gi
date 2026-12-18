@@ -1,6 +1,9 @@
 /**
- * Hook theme theo VIBE (3 vibe quán nhậu, lưu AsyncStorage).
- * Giữ tương thích: trả về { colors, scheme } như cũ + thêm vibe.
+ * Hook theme theo VIBE (5 vibe quán nhậu, lưu AsyncStorage).
+ * LƯU Ý QUAN TRỌNG (React Compiler): KHÔNG ĐƯỢC đọc biến module mutable
+ * trực tiếp trong render (vd `return { vibe: currentVibe }`) — compiler sẽ
+ * memoize giá trị cũ và component không bao giờ thấy vibe mới.
+ * → Luôn đọc qua SNAPSHOT chuỗi của useSyncExternalStore (luôn reactive).
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -11,6 +14,8 @@ import { VIBE_TOKENS, type VibeId, type VibeTokens, type WatermarkLevel } from '
 const VIBE_KEY = 'homnaynhaugi_vibe';
 const WM_KEY = 'homnaynhaugi_watermark';
 
+const VALID_VIBES: VibeId[] = ['beer-charcoal', 'neon-street', 'golden-lager', 'stout-copper', 'fresh-lager'];
+
 let currentVibe: VibeId = 'beer-charcoal';
 let currentWatermark: WatermarkLevel = 'medium';
 let hydrated = false;
@@ -20,8 +25,19 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Snapshot dạng chuỗi primitive — useSyncExternalStore so sánh bằng Object.is */
+function getSnapshot(): string {
+  return currentVibe + '|' + currentWatermark + (hydrated ? '|h' : '');
+}
+
 // Nạp vibe đã lưu (fire-and-forget)
-const VALID_VIBES: VibeId[] = ['beer-charcoal', 'neon-street', 'golden-lager', 'stout-copper', 'fresh-lager'];
 AsyncStorage.getItem(VIBE_KEY)
   .then((v) => {
     if (v && (VALID_VIBES as string[]).includes(v)) {
@@ -52,24 +68,28 @@ export function setWatermarkLevel(w: WatermarkLevel) {
   emit();
 }
 
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+export function useVibeState(): { vibe: VibeId; watermark: WatermarkLevel } {
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot);
+  const [vibe, watermark] = snapshot.split('|');
+  return { vibe: vibe as VibeId, watermark: watermark as WatermarkLevel };
 }
 
-function getSnapshot() {
-  return currentVibe + '|' + currentWatermark + (hydrated ? '|h' : '');
-}
-
-export function useVibeState() {
-  useSyncExternalStore(subscribe, getSnapshot);
-  return { vibe: currentVibe, watermark: currentWatermark };
-}
-
-export function useTheme(): { colors: VibeTokens; scheme: 'dark' | 'light'; vibe: VibeId; isDark: boolean; watermark: WatermarkLevel } {
+export function useTheme(): {
+  colors: VibeTokens;
+  scheme: 'dark' | 'light';
+  vibe: VibeId;
+  isDark: boolean;
+  watermark: WatermarkLevel;
+} {
   const { vibe, watermark } = useVibeState();
-  const tokens = VIBE_TOKENS[vibe];
-  return { colors: tokens, scheme: tokens.isDark ? 'dark' : 'light', vibe, isDark: tokens.isDark, watermark };
+  const tokens = VIBE_TOKENS[vibe] ?? VIBE_TOKENS['beer-charcoal'];
+  return {
+    colors: tokens,
+    scheme: tokens.isDark ? 'dark' : 'light',
+    vibe,
+    isDark: tokens.isDark,
+    watermark,
+  };
 }
 
 export type AppColors = VibeTokens;

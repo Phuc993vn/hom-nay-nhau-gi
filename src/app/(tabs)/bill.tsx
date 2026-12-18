@@ -22,9 +22,12 @@ function makeSwipePan(opts: {
 }) {
   const { translate, offsetRef, openRef, onOpen, close } = opts;
   return PanResponder.create({
-    // Chỉ nhận vuốt ngang rõ ràng — không phá cuộn dọc
+    // Giai đoạn capture: giành quyền từ Pressable khi phát hiện vuốt NGANG rõ ràng.
+    // Vuốt dọc (cuộn danh sách) vẫn nhường cho ScrollView.
+    onMoveShouldSetPanResponderCapture: (_e, g: PanResponderGestureState) =>
+      Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
     onMoveShouldSetPanResponder: (_e, g: PanResponderGestureState) =>
-      Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6,
+      Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
     onPanResponderGrant: () => translate.setOffset(offsetRef.current),
     onPanResponderMove: (_e, g) => {
       const v = Math.max(0, Math.min(104, offsetRef.current + g.dx));
@@ -43,6 +46,9 @@ function makeSwipePan(opts: {
       }
     },
     onPanResponderTerminate: () => close(),
+    // Quan trọng: từ chối nhượng quyền khi đang vuốt — Pressable/ScrollView xin cướp sẽ bị chặn,
+    // nếu không cử chỉ vuốt bị chấm dứt giữa chừng (lỗi 'vuốt không ăn')
+    onPanResponderTerminationRequest: () => false,
   });
 }
 

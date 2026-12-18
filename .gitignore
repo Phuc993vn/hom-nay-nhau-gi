@@ -47,3 +47,6 @@ example
 
 # Tai lieu tham chieu (anh chup, tool build, ban build APK) - khong phai source code
 /tai-lieu/
+
+# Web build output (deploy qua nhánh gh-pages)
+dist/

@@ -17,6 +17,7 @@ import {
   Th,
 } from '@/components/ui';
 import { SubmergedBanner } from '@/components/SubmergedBanner';
+import { ConfirmButton, DeleteConfirmButton } from '@/components/DeleteConfirmButton';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { computeAllocation } from '@/lib/billSplit';
@@ -145,20 +146,12 @@ export default function OutingDetailScreen() {
             />
           </View>
         ) : (
-          <Button
-            title="Đánh dấu đã thanh toán cả buổi"
-            icon="checkmark-done"
-            variant="secondary"
-            onPress={() =>
-              Alert.alert('Đánh dấu đã thanh toán?', 'Cả buổi nhậu này sẽ được ghi nhận là đã thu đủ tiền.', [
-                { text: 'Huỷ', style: 'cancel' },
-                {
-                  text: 'Đã thanh toán',
-                  style: 'default',
-                  onPress: () => updateOuting(outing.id, { settled: true, settledAt: new Date().toISOString() }),
-                },
-              ])
-            }
+          <ConfirmButton
+            label="Đánh dấu đã thanh toán cả buổi"
+            confirmLabel="Bấm lần nữa để xác nhận ĐÃ THANH TOÁN"
+            icon="💰"
+            tone="success"
+            onConfirm={() => updateOuting(outing.id, { settled: true, settledAt: new Date().toISOString() })}
             style={{ marginTop: Spacing.md }}
           />
         )}
@@ -354,31 +347,20 @@ export default function OutingDetailScreen() {
         </View>
       </Card>
 
-      {/* Xoá buổi nhậu — nút to rõ, xoá xong quay về danh sách bill */}
-      <Button
-        title="Xoá buổi nhậu này"
-        variant="danger"
-        icon="trash-outline"
-        onPress={() =>
-          Alert.alert('Xoá cả buổi nhậu?', 'Toàn bộ bill và lịch sử của buổi này sẽ bị xoá vĩnh viễn.', [
-            { text: 'Huỷ', style: 'cancel' },
-            {
-              text: 'Xoá',
-              style: 'destructive',
-              onPress: () => {
-                deleteOuting(outing.id);
-                // Quay về danh sách bill bằng replace — không để lại màn hình của buổi đã xoá
-                setTimeout(() => {
-                  try {
-                    router.replace('/(tabs)/bill');
-                  } catch {
-                    router.back();
-                  }
-                }, 50);
-              },
-            },
-          ])
-        }
+      {/* Xoá buổi nhậu — xác nhận 2 lần bấm trong app, xoá sạch + về danh sách bill */}
+      <DeleteConfirmButton
+        label="Xoá buổi nhậu này"
+        confirmLabel="Bấm lần nữa để XOÁ HẴN buổi nhậu"
+        onConfirm={() => {
+          deleteOuting(outing.id);
+          setTimeout(() => {
+            try {
+              router.replace('/(tabs)/bill');
+            } catch {
+              router.back();
+            }
+          }, 50);
+        }}
         style={{ marginTop: Spacing.xl }}
       />
     </Screen>

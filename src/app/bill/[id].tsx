@@ -22,6 +22,7 @@ import {
 } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { DeleteConfirmButton } from '@/components/DeleteConfirmButton';
 import { computeAllocation, splitEvenly } from '@/lib/billSplit';
 import { formatDate, formatVND } from '@/lib/format';
 import { buildBillShareText, computeTransfers } from '@/lib/settlement';
@@ -681,30 +682,20 @@ export default function BillDetailScreen() {
           style={{ flex: 1 }}
         />
       </View>
-      <Button
-        title="Xoá bill (xoá sạch, không lưu lại)"
-        variant="danger"
-        icon="trash-outline"
-        onPress={() =>
-          Alert.alert('Xoá bill này?', 'Bill cùng toàn bộ số tiền, người chia và trạng thái sẽ bị XOÁ SẠCH — không lưu lại gì. Sau đó bạn có thể tạo bill mới thoải mái.', [
-            { text: 'Huỷ', style: 'cancel' },
-            {
-              text: 'Xoá sạch',
-              style: 'destructive',
-              onPress: () => {
-                deleteBill(bill.id);
-                // Quay về buổi nhậu cha bằng replace — không để lại màn hình của bill đã xoá
-                setTimeout(() => {
-                  try {
-                    router.replace({ pathname: '/outing/[id]', params: { id: bill.outingId } });
-                  } catch {
-                    router.back();
-                  }
-                }, 50);
-              },
-            },
-          ])
-        }
+      {/* Xoá bill — xác nhận 2 lần bấm ngay trong app, xoá sạch và về buổi nhậu cha */}
+      <DeleteConfirmButton
+        label="Xoá bill (xoá sạch, không lưu lại)"
+        confirmLabel="Bấm lần nữa để XOÁ SẠCH bill"
+        onConfirm={() => {
+          deleteBill(bill.id);
+          setTimeout(() => {
+            try {
+              router.replace({ pathname: '/outing/[id]', params: { id: bill.outingId } });
+            } catch {
+              router.back();
+            }
+          }, 50);
+        }}
         style={{ marginTop: Spacing.md }}
       />
 

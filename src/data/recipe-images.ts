@@ -235,6 +235,18 @@ export const RECIPE_IMAGES: Record<string, string> = {
   "ga-hap-sa": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80",
   "ca-kho-tieu": "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80",
   "ca-nuong-la-chuoi": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&q=80",
+  "bo-xao-rau-muong": "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=800&q=80",
+  "lau-ga-la-e": "https://images.unsplash.com/photo-1543353071-873f17a7a088?auto=format&fit=crop&w=800&q=80",
+  "goi-ga-xe-phay": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80",
+  "ngheu-xao-bo-toi": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80",
+  "muc-nuong-sa-te": "https://images.unsplash.com/photo-1529193591184-b1d58069ecdd?auto=format&fit=crop&w=800&q=80",
+  "tom-rang-muoi-ot": "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=800&q=80",
+  "chao-ga": "https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=800&q=80",
+  "long-xao-dua": "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=800&q=80",
+  "ca-kho-to": "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80",
+  "bo-nuong-sa-te": "https://images.unsplash.com/photo-1529193591184-b1d58069ecdd?auto=format&fit=crop&w=800&q=80",
+  "sup-lo-xao-toi": "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=800&q=80",
+  "ga-nuong-sa-te": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&q=80",
   "ga-nuong-la-chanh": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=800&q=80"
 };
 
@@ -471,5 +483,17 @@ export const RECIPE_IMAGE_SOURCES: Record<string, "commons" | "unsplash"> = {
   "ga-hap-sa": "unsplash",
   "ca-kho-tieu": "unsplash",
   "ca-nuong-la-chuoi": "unsplash",
+  "bo-xao-rau-muong": "unsplash",
+  "lau-ga-la-e": "unsplash",
+  "goi-ga-xe-phay": "unsplash",
+  "ngheu-xao-bo-toi": "unsplash",
+  "muc-nuong-sa-te": "unsplash",
+  "tom-rang-muoi-ot": "unsplash",
+  "chao-ga": "unsplash",
+  "long-xao-dua": "unsplash",
+  "ca-kho-to": "unsplash",
+  "bo-nuong-sa-te": "unsplash",
+  "sup-lo-xao-toi": "unsplash",
+  "ga-nuong-sa-te": "unsplash",
   "ga-nuong-la-chanh": "unsplash"
 };

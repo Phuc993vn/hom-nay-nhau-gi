@@ -63,7 +63,9 @@ export default function BillScreen() {
               </Th>
               <View style={[styles.rowBetween, { marginTop: 10 }]}>
                 <Badge text={`${bills.length} tăng`} tone="primary" />
-                {unsettledBills > 0 ? (
+                {o.settled ? (
+                  <Badge text="💰 Đã thanh toán" tone="success" />
+                ) : unsettledBills > 0 ? (
                   <Badge text={`${unsettledBills} bill chưa xong tiền`} tone="warning" />
                 ) : (
                   <Badge text="Đã xong tiền ✅" tone="success" />

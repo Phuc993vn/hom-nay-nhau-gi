@@ -27,7 +27,7 @@ import { getOutingBills, useAppStore } from '@/store/AppStore';
 export default function OutingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
-  const { state, loading, addRound, deleteOuting, addMember, removeMember } = useAppStore();
+  const { state, loading, addRound, deleteOuting, updateOuting, addMember, removeMember } = useAppStore();
 
   const [showAddRound, setShowAddRound] = useState(false);
   const [roundTitle, setRoundTitle] = useState('');
@@ -96,6 +96,11 @@ export default function OutingDetailScreen() {
             <Th size="caption" color="secondary">
               {formatDateTime(outing.date)}
             </Th>
+            {outing.settled ? (
+              <View style={{ marginTop: 4 }}>
+                <Badge text="💰 ĐÃ THANH TOÁN" tone="success" />
+              </View>
+            ) : null}
             {outing.place ? (
               <Th size="caption" color="secondary">
                 📍 {outing.place}
@@ -117,6 +122,46 @@ export default function OutingDetailScreen() {
             {formatVND(totals.grand)}
           </Text>
         </SubmergedBanner>
+
+        {/* Nút đánh dấu đã thanh toán cả buổi */}
+        {outing.settled ? (
+          <View style={{ marginTop: Spacing.md, gap: 8 }}>
+            <View style={[styles.settledBox, { backgroundColor: colors.successSoft, borderColor: colors.success }]}>
+              <Ionicons name="checkmark-done-circle" size={22} color={colors.success} />
+              <View style={{ flex: 1 }}>
+                <Th size="body" weight="bold" color="default">
+                  Đã thanh toán xong
+                </Th>
+                <Th size="caption" color="secondary">
+                  Chủ tiệc đã thu đủ tiền cho cả buổi{outing.settledAt ? ` • ${formatDateTime(outing.settledAt)}` : ''}
+                </Th>
+              </View>
+            </View>
+            <Button
+              title="Bỏ đánh dấu đã thanh toán"
+              variant="ghost"
+              icon="refresh-outline"
+              onPress={() => updateOuting(outing.id, { settled: false, settledAt: undefined })}
+            />
+          </View>
+        ) : (
+          <Button
+            title="Đánh dấu đã thanh toán cả buổi"
+            icon="checkmark-done"
+            variant="secondary"
+            onPress={() =>
+              Alert.alert('Đánh dấu đã thanh toán?', 'Cả buổi nhậu này sẽ được ghi nhận là đã thu đủ tiền.', [
+                { text: 'Huỷ', style: 'cancel' },
+                {
+                  text: 'Đã thanh toán',
+                  style: 'default',
+                  onPress: () => updateOuting(outing.id, { settled: true, settledAt: new Date().toISOString() }),
+                },
+              ])
+            }
+            style={{ marginTop: Spacing.md }}
+          />
+        )}
 
         <Th size="caption" color="secondary" style={{ marginTop: Spacing.md }}>
           Chi phí mỗi người (cả buổi):
@@ -309,26 +354,33 @@ export default function OutingDetailScreen() {
         </View>
       </Card>
 
-      <Pressable
+      {/* Xoá buổi nhậu — nút to rõ, xoá xong quay về danh sách bill */}
+      <Button
+        title="Xoá buổi nhậu này"
+        variant="danger"
+        icon="trash-outline"
         onPress={() =>
           Alert.alert('Xoá cả buổi nhậu?', 'Toàn bộ bill và lịch sử của buổi này sẽ bị xoá vĩnh viễn.', [
             { text: 'Huỷ', style: 'cancel' },
             {
-              text: 'Xoá buổi nhậu',
+              text: 'Xoá',
               style: 'destructive',
               onPress: () => {
                 deleteOuting(outing.id);
-                router.back();
+                // Quay về danh sách bill bằng replace — không để lại màn hình của buổi đã xoá
+                setTimeout(() => {
+                  try {
+                    router.replace('/(tabs)/bill');
+                  } catch {
+                    router.back();
+                  }
+                }, 50);
               },
             },
           ])
         }
-        style={{ alignItems: 'center', paddingVertical: Spacing.xl }}
-      >
-        <Th size="caption" color="danger">
-          Xoá buổi nhậu này
-        </Th>
-      </Pressable>
+        style={{ marginTop: Spacing.xl }}
+      />
     </Screen>
   );
 }
@@ -361,5 +413,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     marginRight: 8,
     marginBottom: 8,
+  },
+  settledBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1.5,
+    borderRadius: 12,
+    padding: Spacing.md,
   },
 });

@@ -30,6 +30,10 @@ export interface Outing {
   /** Tên quán / địa điểm buổi đầu */
   place?: string;
   note?: string;
+  /** Cả buổi đã được thanh toán xong (chủ tiệc đã thu đủ) */
+  settled?: boolean;
+  /** Thời điểm đánh dấu đã thanh toán (ISO) */
+  settledAt?: string;
   createdAt: string;
   /** Thành viên của buổi đi chơi — pool chung cho các tăng */
   members: Member[];

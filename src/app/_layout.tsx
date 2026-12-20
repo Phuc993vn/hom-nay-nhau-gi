@@ -1,10 +1,13 @@
+import { useState } from 'react';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { IntroSplash } from '@/components/IntroSplash';
 import { useTheme } from '@/hooks/use-theme';
 import { AppStoreProvider } from '@/store/AppStore';
 
 export default function RootLayout() {
+  const [introDone, setIntroDone] = useState(false);
   // Nav theme theo VIBE đang chọn — đổi vibe là toàn bộ app (kể cả header các trang con) đổi màu
   const { colors, isDark } = useTheme();
   const Base = isDark ? DarkTheme : DefaultTheme;
@@ -40,6 +43,8 @@ export default function RootLayout() {
           <Stack.Screen name="recipe/[id]" options={{ title: 'Công thức' }} />
         </Stack>
         <StatusBar style={isDark ? 'light' : 'dark'} />
+        {/* Màn hình chào mừng khi mở app — chạm để bỏ qua */}
+        {!introDone && <IntroSplash onDone={() => setIntroDone(true)} />}
       </ThemeProvider>
     </AppStoreProvider>
   );

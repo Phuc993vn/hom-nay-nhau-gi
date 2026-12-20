@@ -14,10 +14,12 @@ import { matchRecipe } from '../src/lib/recipeMatch';
 const VALID_REGIONS: Region[] = ['Bắc', 'Trung', 'Nam', 'Tây', 'Đông', 'Toàn quốc'];
 
 describe('Toàn vẹn dữ liệu công thức', () => {
-  it('Có đủ 244 món và id không trùng', () => {
-    assert.equal(RECIPES.length, 244);
+  it('Có đủ 500 món, id và tên không trùng', () => {
+    assert.equal(RECIPES.length, 500);
     const ids = RECIPES.map((r) => r.id);
     assert.equal(new Set(ids).size, ids.length, 'id món bị trùng');
+    const names = RECIPES.map((r) => r.name.normalize('NFC').toLowerCase());
+    assert.equal(new Set(names).size, names.length, 'tên món bị trùng');
   });
 
   it('Mọi món đều có vùng miền hợp lệ và đủ món cho từng miền', () => {

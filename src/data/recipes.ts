@@ -13,6 +13,8 @@ import { RECIPES_SEED_A } from './recipes-seed-a';
 import { RECIPES_SEED_B } from './recipes-seed-b';
 import { RECIPES_SEED_C } from './recipes-seed-c';
 import { RECIPES_SEED_D } from './recipes-seed-d';
+import { RECIPES_SEED_E } from './recipes-seed-e';
+import { RECIPES_SEED_F } from './recipes-seed-f';
 import { RECIPE_IMAGES } from './recipe-images';
 
 export interface RecipeIngredient {
@@ -518,6 +520,8 @@ export const RECIPES: Recipe[] = [
   ...RECIPES_SEED_B,
   ...RECIPES_SEED_C,
   ...RECIPES_SEED_D,
+  ...RECIPES_SEED_E,
+  ...RECIPES_SEED_F,
 ].map((r) => (RECIPE_IMAGES[r.id] ? { ...r, image: RECIPE_IMAGES[r.id] } : r));
 
 /** Món kèm đơn giản: muối tiêu chanh — hiển thị kèm để gợi ý, không cần công thức dài */

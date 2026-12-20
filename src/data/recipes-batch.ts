@@ -34,6 +34,8 @@ export interface DishSeed {
   steps?: string[];
   /** mẹo riêng của món */
   tip?: string;
+  /** món ngọt (chè/bánh/tráng miệng) — dùng nguyên liệu & bước nấu ngọt thay vì nước mắm */
+  sweet?: boolean;
 }
 
 const numHash = (s: string): number => {
@@ -107,6 +109,16 @@ function buildIngredients(seed: DishSeed): RecipeIngredient[] {
   const ing: RecipeIngredient[] = [
     { name: seed.main, qty: 500, unit: 'g', essential: true },
   ];
+  if (seed.sweet) {
+    if (seed.arom) ing.push({ name: seed.arom, qty: 100, unit: 'g', essential: true });
+    if (seed.veg) ing.push({ name: seed.veg, qty: 300, unit: 'g' });
+    ing.push({ name: 'Đường', qty: 3, unit: 'muỗng canh', essential: true });
+    ing.push({ name: 'Muối', qty: 1, unit: 'muỗng cà phê', staple: true });
+    ing.push({ name: 'Nước cốt dừa', qty: 200, unit: 'ml', staple: true });
+    ing.push({ name: 'Dừa khô nạo', qty: 50, unit: 'g' });
+    if (seed.extras) ing.push({ name: seed.extras, qty: 3, unit: 'muỗng canh', essential: true });
+    return ing;
+  }
   if (seed.arom) ing.push({ name: seed.arom, qty: 100, unit: 'g', essential: true });
   if (seed.veg) ing.push({ name: seed.veg, qty: 300, unit: 'g' });
   if (seed.extras) ing.push({ name: seed.extras, qty: 3, unit: 'muỗng canh', essential: true });
@@ -124,6 +136,48 @@ function buildSteps(seed: DishSeed): string[] {
   const mainLow = seed.main.toLowerCase();
   if (seed.steps && seed.steps.length > 0) {
     s.push(...seed.steps);
+  } else if (seed.sweet) {
+    // Món ngọt (chè/bánh/tráng miệng) — không dùng nước mắm
+    const n = seed.name.toLowerCase();
+    if (/gỏi mít|mít trộn|xoài lắc/.test(n)) {
+      s.push(`Sơ chế ${mainLow}, thái mỏng hoặc tách hạt.`);
+      s.push('Pha nước trộn đường + muối + ớt (hoặc nước cốt dừa) nếm ngọt mặn hài hoà.');
+      s.push('Trộn đều cho thấm, rắc mè/đậu phộng rang rồi bày ra đĩa — ăn mát mới ngon.');
+    } else if (/rau câu|khúc bạch|sương sáo/.test(n)) {
+      s.push('Đun hỗn hợp bột với nước + đường đến sôi, khuấy đều tay.');
+      s.push('Đổ ra khuôn/đế, để nguội rồi cho vào tủ lạnh 2 giờ đến khi đông.');
+      s.push('Cắt hạt lựu, chan nước cốt dừa ngọt lạnh, rắc đậu phộng rang.');
+    } else if (/chưng|tét|ú |bánh khúc|bánh giò/.test(n)) {
+      s.push('Vo gạo nếp ngâm 4–6 giờ cho mềm; chuẩn bị nhân theo món.');
+      s.push('Gói/ép bánh bằng lá chuối hoặc khuôn, buộc chặt.');
+      s.push('Luộc/ấp 2–3 giờ (bánh lớn 6–8 giờ) đến chín đều — vớt để ráo, ăn với dừa khô.');
+    } else if (seed.method === 'Chiên') {
+      s.push(`Chuẩn bị bột/nhân bánh, nặn hình tròn và tẩm bột mỏng nếu cần.`);
+      s.push('Chiên ngập dầu lửa vừa đến vàng phồng hai mặt, vớt để ráo dầu.');
+      s.push('Ăn nóng — giòn ngoài, mềm trong, chấm thêm nếu thích.');
+    } else if (seed.method === 'Nướng') {
+      s.push('Chuẩn bị nguyên liệu, quết/lăn đều lớp mật ong hoặc gia vị.');
+      s.push('Nướng than hoa hoặc lò 180–200°C, lật mặt giữa chừng.');
+      s.push('Nướng đến vàng thơm, thưởng thức khi còn nóng.');
+    } else if (seed.method === 'Hấp/Luộc') {
+      s.push('Chuẩn bị bột/nếp theo tỷ lệ, nặn hoặc gói thành hình bánh.');
+      s.push('Hấp cách thủy 20–30 phút đến khi bánh trong và chín đều.');
+      s.push('Bánh nguội bớt là ăn được — rắc dừa khô + mè rang.');
+    } else if (seed.method === 'Kho') {
+      s.push(`Sơ chế ${mainLow}; rang gừng/mè thơm nếu món cần.`);
+      s.push('Nấu lửa nhỏ với đường + nước đến sánh, khuấy đều tay để không khét.');
+      s.push('Chờ nguội, cắt/sét thành miếng — bảo quản nơi thoáng mát.');
+    } else {
+      s.push(`Sơ chế ${mainLow} (đậu ngâm mềm, củ gọt hạt lựu, nếp vo sạch).`);
+      s.push('Nấu với nước + đường lửa nhỏ, khuấy đều tay đến chín nhừ, sánh mịn.');
+      s.push('Chan nước cốt dừa mặn ngọt lên trên, rắc dừa khô + đậu phộng — ăn nóng hay mát đều ngon.');
+    }
+  } else if (seed.method === 'Cháo/Nước' && /bún|phở|mì|miến|hủ tiếu|bánh canh/.test(seed.name.toLowerCase())) {
+    // Món nước dùng sợi (bún/phở/mì) — khác cháo
+    s.push(`Chần ${mainLow} qua nước sôi, xé tơ ra tô.`);
+    s.push('Nấu nước dùng trong 20–30 phút (xương/thịt + gừng + hành nướng), nêm nước mắm + muối.');
+    s.push('Xếp thịt/garnish lên sợi, chan nước dùng thật sôi, rắc hành + tiêu.');
+    s.push('Ăn kèm rau thơm + giá đỗ + chanh ớt tùy khẩu vị.');
   } else {
     // Bước mẫu theo phương pháp — dùng khi món không có bước riêng
     switch (seed.method) {
@@ -186,7 +240,9 @@ function buildSteps(seed: DishSeed): string[] {
 
 export function expandSeed(seed: DishSeed): Recipe {
   const h = numHash(seed.id);
-  const introTpl = INTRO_TEMPLATES[seed.region][h % INTRO_TEMPLATES[seed.region].length];
+  const introTpl = seed.sweet
+    ? '{name} — món ngọt quen thuộc của ẩm thực Việt, làm tráng miệng hay ăn vặt đều hợp, tự làm tại nhà vừa ngon vừa an toàn.'
+    : INTRO_TEMPLATES[seed.region][h % INTRO_TEMPLATES[seed.region].length];
   const defaultPrep = seed.method === 'Lẩu' ? 25 : 15;
   const defaultCook = seed.method === 'Lẩu' ? 30 : seed.method === 'Kho' ? 40 : seed.method === 'Hấp/Luộc' ? 30 : 20;
   const cook = seed.cook ?? defaultCook;

@@ -16,6 +16,7 @@ import { RECIPES_SEED_D } from './recipes-seed-d';
 import { RECIPES_SEED_E } from './recipes-seed-e';
 import { RECIPES_SEED_F } from './recipes-seed-f';
 import { RECIPE_IMAGES } from './recipe-images';
+import { isExcludedRecipe } from './excluded-dishes';
 
 export interface RecipeIngredient {
   name: string;
@@ -512,6 +513,7 @@ const RECIPES_BASE: Recipe[] = [
 ];
 
 /** Danh sách món đầy đủ: món nền tảng + bổ sung + vùng miền + 3 đợt mở rộng (+ ảnh thật nếu có) */
+/** Chỉ giữ MÓN NHẬU: lọc bỏ món ăn cơm/bữa sáng/tráng miệng (xem excluded-dishes.ts) */
 export const RECIPES: Recipe[] = [
   ...RECIPES_BASE,
   ...RECIPES_MORE,
@@ -522,7 +524,13 @@ export const RECIPES: Recipe[] = [
   ...RECIPES_SEED_D,
   ...RECIPES_SEED_E,
   ...RECIPES_SEED_F,
-].map((r) => (RECIPE_IMAGES[r.id] ? { ...r, image: RECIPE_IMAGES[r.id] } : r));
+]
+  .filter((r) => !isExcludedRecipe(r.id))
+  .map((r) => ({
+    ...r,
+    pairsWith: r.pairsWith.filter((p) => !isExcludedRecipe(p)),
+    image: RECIPE_IMAGES[r.id],
+  }));
 
 /** Món kèm đơn giản: muối tiêu chanh — hiển thị kèm để gợi ý, không cần công thức dài */
 export const SIDE_SUGGESTIONS: Record<string, { name: string; emoji: string; note: string }> = {

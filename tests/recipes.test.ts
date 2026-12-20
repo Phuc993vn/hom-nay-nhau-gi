@@ -14,12 +14,19 @@ import { matchRecipe } from '../src/lib/recipeMatch';
 const VALID_REGIONS: Region[] = ['Bắc', 'Trung', 'Nam', 'Tây', 'Đông', 'Toàn quốc'];
 
 describe('Toàn vẹn dữ liệu công thức', () => {
-  it('Có đủ 500 món, id và tên không trùng', () => {
-    assert.equal(RECIPES.length, 500);
+  it('Có đủ 316 món nhậu, id và tên không trùng', () => {
+    assert.equal(RECIPES.length, 316);
     const ids = RECIPES.map((r) => r.id);
     assert.equal(new Set(ids).size, ids.length, 'id món bị trùng');
     const names = RECIPES.map((r) => r.name.normalize('NFC').toLowerCase());
     assert.equal(new Set(names).size, names.length, 'tên món bị trùng');
+  });
+
+  it('Không còn món không phải món nhậu (đã loại theo excluded-dishes)', () => {
+    const ids = new Set(RECIPES.map((r) => r.id));
+    for (const banned of ['pho-bo', 'bun-cha', 'com-tam', 'che-buoi', 'banh-chung', 'chao-ga', 'banh-mi-viet-nam', 'xoi-xeo', 'banh-troi-tau', 'vit-tiem']) {
+      assert.ok(!ids.has(banned), `món không phải nhậu vẫn còn: ${banned}`);
+    }
   });
 
   it('Mọi món đều có vùng miền hợp lệ và đủ món cho từng miền', () => {
@@ -57,7 +64,7 @@ describe('Toàn vẹn dữ liệu công thức', () => {
   it('getRecipe tìm được cả món cũ và món mới', () => {
     assert.ok(getRecipe('bo-xao-sa-ot'));
     assert.ok(getRecipe('banh-trang-tron'));
-    assert.ok(getRecipe('chao-ga'));
+    assert.ok(getRecipe('cua-sot-tieu-den'));
     assert.equal(getRecipe('mon-khong-ton-tai'), undefined);
   });
 

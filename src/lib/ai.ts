@@ -116,7 +116,7 @@ async function recognizeWithOpenRouter(base64: string, mediaType: string): Promi
       clearTimeout(timeout);
 
       if (res.status === 429) {
-        lastError = 'Hết hạn mức miễn phí hôm nay (OpenRouter ~50 lượt/ngày) — thử lại ngày mai.';
+        lastError = 'Model miễn phí đang đông người dùng — thử lại sau ít phút hoặc vào giờ vắng (sáng sớm/đêm khuya).';
         continue;
       }
       if (res.status === 404) {

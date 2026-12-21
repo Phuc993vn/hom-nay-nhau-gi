@@ -6,16 +6,20 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Badge, Button, Card, ErrorBanner, InfoBanner, StyledInput, Th } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
+  getSupabase,
   getCurrentSession,
   isAuthConfigured,
   onAuthChange,
+  parseAuthUrl,
+  sendPasswordReset,
+  setNewPassword,
   signInEmail,
   signInWithProvider,
   signOut,
@@ -31,12 +35,44 @@ export function AccountSection() {
   const [session, setSession] = useState<Session | null>(null);
   const [checking, setChecking] = useState(configured);
 
-  const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in');
+  const [mode, setMode] = useState<'sign-in' | 'sign-up' | 'forgot' | 'reset-new'>('sign-in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [password2, setPassword2] = useState('');
+  const [changePw, setChangePw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const handledLinkRef = useRef(false);
+
+  const completePasswordResetLink = async (url: string) => {
+    const parsed = parseAuthUrl(url);
+    if (!parsed.accessToken || !parsed.refreshToken) {
+      if (parsed.error) setError('Link đặt lại mật khẩu không hợp lệ hoặc đã hết hạn. Gửi lại email thử nhé.');
+      return;
+    }
+    const supabase = getSupabase();
+    if (!supabase) return;
+    await supabase.auth.setSession({ access_token: parsed.accessToken, refresh_token: parsed.refreshToken });
+    setMode('reset-new');
+    setNotice('Đã xác nhận qua email. Đặt mật khẩu mới cho tài khoản bên dưới.');
+  };
+
+  const submitChangePassword = async () => {
+    setError(null);
+    setNotice(null);
+    const pwErr = validatePassword(password);
+    if (pwErr) return setError(pwErr);
+    if (password !== password2) return setError('Hai ô mật khẩu chưa giống nhau.');
+    setBusy(true);
+    const r = await setNewPassword(password);
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    setNotice('Đã đổi mật khẩu thành công!');
+    setPassword('');
+    setPassword2('');
+    setChangePw(false);
+  };
 
   useEffect(() => {
     if (!configured) return;
@@ -48,6 +84,31 @@ export function AccountSection() {
     return unsubscribe;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Bấm link "đặt lại mật khẩu" trong email mở lại app → hiện form đặt mật khẩu mới
+  useEffect(() => {
+    if (!configured || Platform.OS === 'web') return;
+    const handle = (url: string | null | undefined) => {
+      if (!url || handledLinkRef.current) return;
+      if (!url.includes('access_token')) return;
+      handledLinkRef.current = true;
+      void completePasswordResetLink(url);
+    };
+    void Linking.getInitialURL().then(handle);
+    const sub = Linking.addEventListener('url', ({ url }) => handle(url));
+    return () => sub.remove();
+  }, [configured]);
+
+  // Trên web: link email quay về chính trang web → kiểm tra 1 lần khi mở app
+  useEffect(() => {
+    if (!configured || Platform.OS !== 'web') return;
+    if (typeof window === 'undefined') return;
+    if (!window.location.hash.includes('access_token')) return;
+    const timer = setTimeout(() => {
+      void completePasswordResetLink(window.location.href);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [configured]);
 
   if (!configured) {
     return (
@@ -118,6 +179,43 @@ export function AccountSection() {
         <Th size="caption" color="muted" style={{ marginTop: Spacing.md }}>
           Dữ liệu nhậu hiện vẫn lưu trên máy bạn. Đồng bộ đám mây giữa nhiều thiết bị sẽ mở ở phiên bản sau.
         </Th>
+        {provider === 'email' ? (
+          <Pressable
+            onPress={() => {
+              setChangePw((v) => !v);
+              setError(null);
+              setNotice(null);
+              setPassword('');
+              setPassword2('');
+            }}
+            style={{ alignItems: 'flex-start', marginTop: Spacing.md, paddingVertical: 4 }}
+          >
+            <Th size="caption" color="secondary">
+              {changePw ? '▲ Đóng phần đổi mật khẩu' : 'Đổi mật khẩu'}
+            </Th>
+          </Pressable>
+        ) : null}
+        {changePw && provider === 'email' ? (
+          <View style={{ marginTop: Spacing.md, gap: Spacing.md }}>
+            <StyledInput
+              placeholder="Mật khẩu mới (từ 6 ký tự)"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              autoComplete="new-password"
+              icon="lock-closed-outline"
+            />
+            <StyledInput
+              placeholder="Nhập lại mật khẩu mới"
+              value={password2}
+              onChangeText={setPassword2}
+              secureTextEntry
+              autoComplete="new-password"
+              icon="lock-closed-outline"
+            />
+            <Button title="Lưu mật khẩu mới" icon="checkmark-outline" onPress={submitChangePassword} disabled={busy} />
+          </View>
+        ) : null}
         <Button
           title="Đăng xuất"
           variant="ghost"
@@ -150,6 +248,35 @@ export function AccountSection() {
     // Đăng nhập thành công: session listener sẽ tự cập nhật giao diện
   };
 
+  const submitForgot = async () => {
+    setError(null);
+    setNotice(null);
+    const emailErr = validateEmail(email);
+    if (emailErr) return setError(emailErr);
+    setBusy(true);
+    const r = await sendPasswordReset(email);
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    setNotice('Đã gửi email đặt lại mật khẩu! Mở hộp thư (cả Spam), bấm liên kết trong email để đặt mật khẩu mới.');
+    setMode('sign-in');
+  };
+
+  const submitResetNew = async () => {
+    setError(null);
+    setNotice(null);
+    const pwErr = validatePassword(password);
+    if (pwErr) return setError(pwErr);
+    if (password !== password2) return setError('Hai ô mật khẩu chưa giống nhau.');
+    setBusy(true);
+    const r = await setNewPassword(password);
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    setNotice('Đã đặt mật khẩu mới! Bây giờ có thể đăng nhập bằng mật khẩu này.');
+    setPassword('');
+    setPassword2('');
+    setMode('sign-in');
+  };
+
   const submitProvider = async (provider: AuthProvider) => {
     setError(null);
     setNotice(null);
@@ -164,75 +291,136 @@ export function AccountSection() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: Spacing.md }}>
         <Ionicons name="person-circle-outline" size={22} color={colors.primary} />
         <Th size="h3" weight="bold">
-          {mode === 'sign-in' ? 'Đăng nhập' : 'Tạo tài khoản'}
+          {mode === 'sign-in' ? 'Đăng nhập' : mode === 'sign-up' ? 'Tạo tài khoản' : mode === 'forgot' ? 'Quên mật khẩu' : 'Đặt mật khẩu mới'}
         </Th>
       </View>
 
       {error ? <ErrorBanner message={error} /> : null}
       {notice ? <InfoBanner message={notice} /> : null}
 
-      <StyledInput
-        placeholder="Email (ví dụ: ten@gmail.com)"
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoComplete="email"
-        icon="mail-outline"
-      />
-      <View style={{ height: Spacing.md }} />
-      <StyledInput
-        placeholder="Mật khẩu (từ 6 ký tự)"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoComplete={mode === 'sign-in' ? 'password' : 'new-password'}
-        icon="lock-closed-outline"
-      />
+      {mode === 'reset-new' ? (
+        <>
+          <StyledInput
+            placeholder="Mật khẩu mới (từ 6 ký tự)"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoComplete="new-password"
+            icon="lock-closed-outline"
+          />
+          <View style={{ height: Spacing.md }} />
+          <StyledInput
+            placeholder="Nhập lại mật khẩu mới"
+            value={password2}
+            onChangeText={setPassword2}
+            secureTextEntry
+            autoComplete="new-password"
+            icon="lock-closed-outline"
+          />
+          <Button title="Đặt mật khẩu mới" icon="checkmark-outline" onPress={submitResetNew} disabled={busy} style={{ marginTop: Spacing.md }} />
+        </>
+      ) : mode === 'forgot' ? (
+        <>
+          <StyledInput
+            placeholder="Email bạn dùng để đăng ký"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            icon="mail-outline"
+          />
+          <Button title="Gửi email đặt lại mật khẩu" icon="paper-plane-outline" onPress={submitForgot} disabled={busy} style={{ marginTop: Spacing.md }} />
+          <Pressable
+            onPress={() => {
+              setMode('sign-in');
+              setError(null);
+              setNotice(null);
+            }}
+            style={{ alignItems: 'center', paddingVertical: 10 }}
+          >
+            <Th size="caption" color="secondary">← Quay lại đăng nhập</Th>
+          </Pressable>
+        </>
+      ) : (
+        <>
+          <StyledInput
+            placeholder="Email (ví dụ: ten@gmail.com)"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            icon="mail-outline"
+          />
+          <View style={{ height: Spacing.md }} />
+          <StyledInput
+            placeholder="Mật khẩu (từ 6 ký tự)"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoComplete={mode === 'sign-in' ? 'password' : 'new-password'}
+            icon="lock-closed-outline"
+          />
 
-      <Button
-        title={mode === 'sign-in' ? 'Đăng nhập' : 'Tạo tài khoản'}
-        icon="log-in-outline"
-        onPress={submitEmail}
-        disabled={busy}
-        style={{ marginTop: Spacing.md }}
-      />
-      <Pressable
-        onPress={() => {
-          setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in');
-          setError(null);
-          setNotice(null);
-        }}
-        style={{ alignItems: 'center', paddingVertical: 10 }}
-      >
-        <Th size="caption" color="secondary">
-          {mode === 'sign-in' ? 'Chưa có tài khoản? Tạo tài khoản mới' : 'Đã có tài khoản? Đăng nhập'}
-        </Th>
-      </Pressable>
+          <Button
+            title={mode === 'sign-in' ? 'Đăng nhập' : 'Tạo tài khoản'}
+            icon="log-in-outline"
+            onPress={submitEmail}
+            disabled={busy}
+            style={{ marginTop: Spacing.md }}
+          />
+          {mode === 'sign-in' ? (
+            <Pressable
+              onPress={() => {
+                setMode('forgot');
+                setError(null);
+                setNotice(null);
+                setPassword('');
+              }}
+              style={{ alignItems: 'center', paddingTop: 8 }}
+            >
+              <Th size="caption" color="secondary">Quên mật khẩu?</Th>
+            </Pressable>
+          ) : null}
+          <Pressable
+            onPress={() => {
+              setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in');
+              setError(null);
+              setNotice(null);
+            }}
+            style={{ alignItems: 'center', paddingVertical: 10 }}
+          >
+            <Th size="caption" color="secondary">
+              {mode === 'sign-in' ? 'Chưa có tài khoản? Tạo tài khoản mới' : 'Đã có tài khoản? Đăng nhập'}
+            </Th>
+          </Pressable>
 
-      <View style={styles.dividerRow}>
-        <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-        <Th size="caption" color="muted">
-          hoặc
-        </Th>
-        <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-      </View>
+          <View style={styles.dividerRow}>
+            <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+            <Th size="caption" color="muted">
+              hoặc
+            </Th>
+            <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+          </View>
 
-      <Button
-        title="Đăng nhập bằng Gmail"
-        icon="logo-google"
-        variant="secondary"
-        onPress={() => submitProvider('google')}
-        disabled={busy}
-      />
-      <View style={{ height: Spacing.md }} />
-      <Button
-        title="Đăng nhập bằng Facebook"
-        icon="logo-facebook"
-        variant="secondary"
-        onPress={() => submitProvider('facebook')}
-        disabled={busy}
-      />
+          <Button
+            title="Đăng nhập bằng Gmail"
+            icon="logo-google"
+            variant="secondary"
+            onPress={() => submitProvider('google')}
+            disabled={busy}
+          />
+          <View style={{ height: Spacing.md }} />
+          <Button
+            title="Đăng nhập bằng Facebook"
+            icon="logo-facebook"
+            variant="secondary"
+            onPress={() => submitProvider('facebook')}
+            disabled={busy}
+          />
+        </>
+      )}
 
       <Th size="caption" color="muted" style={{ marginTop: Spacing.md }}>
         Đăng nhập không bắt buộc — mọi dữ liệu vẫn lưu trên máy bạn.

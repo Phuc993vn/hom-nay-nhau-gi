@@ -11,6 +11,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
+import { Platform } from 'react-native';
 
 export type AuthProvider = 'google' | 'facebook';
 
@@ -81,12 +82,76 @@ export async function signInEmail(email: string, password: string): Promise<Emai
 
 // ---------- Google / Facebook ----------
 
+/** URL trong app để Supabase quay về sau khi mở link email / OAuth. */
+export function appAuthRedirectUrl(): string {
+  if (Platform.OS === 'web') {
+    try {
+      return `${window.location.origin}/`;
+    } catch {
+      return '/';
+    }
+  }
+  return Linking.createURL('/'); // exp://<ip>:8081 (Expo Go) hoặc homnaynhaugi:// (app cài đặt)
+}
+
+/** Gửi email "đặt lại mật khẩu" — link trong thư mở lại app để đặt mật khẩu mới. */
+export async function sendPasswordReset(email: string): Promise<EmailAuthResult> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, error: NOT_CONFIGURED_MSG };
+  try {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: appAuthRedirectUrl() });
+    if (error) return { ok: false, error: viAuthError(error.message) };
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Không kết nối được máy chủ tài khoản. Kiểm tra mạng rồi thử lại.' };
+  }
+}
+
+/** Đặt mật khẩu mới (đang có phiên, hoặc sau khi bấm link đặt lại mật khẩu). */
+export async function setNewPassword(password: string): Promise<EmailAuthResult> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, error: NOT_CONFIGURED_MSG };
+  try {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) return { ok: false, error: viAuthError(error.message) };
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Không đặt được mật khẩu mới. Kiểm tra mạng rồi thử lại.' };
+  }
+}
+
+export interface ParsedAuthUrl {
+  accessToken?: string;
+  refreshToken?: string;
+  error?: string;
+}
+
+/** Đọc token từ link Supabase quay về app (#access_token=... hoặc ?access_token=...). */
+export function parseAuthUrl(rawUrl: string): ParsedAuthUrl {
+  try {
+    const url = decodeURIComponent(rawUrl);
+    const hashIdx = url.indexOf('#');
+    const qIdx = url.indexOf('?');
+    const raw = hashIdx >= 0 ? url.substring(hashIdx + 1) : qIdx >= 0 ? url.substring(qIdx + 1) : '';
+    const params = new URLSearchParams(raw);
+    const accessToken = params.get('access_token') ?? undefined;
+    const refreshToken = params.get('refresh_token') ?? undefined;
+    if (!accessToken || !refreshToken) {
+      const errDesc = params.get('error_description') ?? params.get('error') ?? undefined;
+      return { error: errDesc };
+    }
+    return { accessToken, refreshToken };
+  } catch {
+    return { error: 'Link không hợp lệ' };
+  }
+}
+
 export async function signInWithProvider(provider: AuthProvider): Promise<EmailAuthResult> {
   const supabase = getSupabase();
   if (!supabase) return { ok: false, error: NOT_CONFIGURED_MSG };
   const providerLabel = provider === 'google' ? 'Google (Gmail)' : 'Facebook';
   try {
-    const redirectTo = Linking.createURL('/'); // exp://<ip>:8081 (Expo Go) hoặc homnaynhaugi:// (app cài đặt)
+    const redirectTo = appAuthRedirectUrl();
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider,
       options: { redirectTo, skipBrowserRedirect: true },
@@ -108,22 +173,19 @@ export async function signInWithProvider(provider: AuthProvider): Promise<EmailA
     }
 
     // Supabase trả session qua fragment (#access_token=...) theo luồng implicit
-    const hashIdx = res.url.indexOf('#');
-    const qIdx = res.url.indexOf('?');
-    const raw = hashIdx >= 0 ? res.url.substring(hashIdx + 1) : qIdx >= 0 ? res.url.substring(qIdx + 1) : '';
-    const params = new URLSearchParams(raw);
-    const accessToken = params.get('access_token');
-    const refreshToken = params.get('refresh_token');
-    if (!accessToken || !refreshToken) {
-      const errDesc = params.get('error_description') ?? params.get('error');
+    const parsed = parseAuthUrl(res.url);
+    if (!parsed.accessToken || !parsed.refreshToken) {
       return {
         ok: false,
-        error: errDesc
-          ? `Đăng nhập không thành công: ${errDesc}`
+        error: parsed.error
+          ? `Đăng nhập không thành công: ${parsed.error}`
           : 'Không nhận được phiên đăng nhập. Kiểm tra Redirect URLs trong Supabase đã chứa liên kết ứng dụng (README).',
       };
     }
-    const { error: setErr } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+    const { error: setErr } = await supabase.auth.setSession({
+      access_token: parsed.accessToken,
+      refresh_token: parsed.refreshToken,
+    });
     if (setErr) return { ok: false, error: 'Đăng nhập thất bại: ' + setErr.message };
     return { ok: true };
   } catch {

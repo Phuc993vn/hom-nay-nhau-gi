@@ -10,7 +10,7 @@ import { VoiceShopping } from '@/components/VoiceShopping';
 import { Spacing } from '@/constants/theme';
 import { getRecipe } from '@/data/recipes';
 import { useTheme } from '@/hooks/use-theme';
-import { isAiConfigured } from '@/lib/ai';
+import { isAiConfigured, isAiReady } from '@/lib/ai';
 import { isAuthConfigured } from '@/lib/auth';
 import { useAppStore } from '@/store/AppStore';
 
@@ -42,6 +42,10 @@ function IntegrationRow({ icon, name, desc, configured }: {
 export default function ProfileScreen() {
   const { state, loading, toggleShoppingItem, removeShoppingItem, clearShoppingList, toggleFavoriteRecipe, addShoppingItems } =
     useAppStore();
+  const [aiOn, setAiOn] = React.useState(isAiConfigured());
+  React.useEffect(() => {
+    isAiReady().then(setAiOn);
+  }, []);
   const { colors } = useTheme();
 
   if (loading) return <LoadingView />;
@@ -69,8 +73,8 @@ export default function ProfileScreen() {
         <IntegrationRow
           icon="sparkles-outline"
           name="AI nhận diện nguyên liệu"
-          desc={isAiConfigured() ? 'Đang hoạt động' : 'Cần cấu hình máy chủ AI — xem README mục "Bật AI"'}
-          configured={isAiConfigured()}
+          desc={aiOn ? 'Đang hoạt động' : 'Chưa bật — mở tab Nấu món, chụp ảnh rồi dán key miễn phí (openrouter.ai)'}
+          configured={aiOn}
         />
         <IntegrationRow
           icon="map-outline"

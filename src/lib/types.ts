@@ -85,6 +85,23 @@ export interface ShoppingItem {
   createdAt: string;
 }
 
+/** Quán nhậu yêu thích — sổ quán của người dùng */
+export interface Venue {
+  id: ID;
+  name: string;
+  /** Địa chỉ / mô tả vị trí (tuỳ chọn) */
+  address?: string;
+  /** Điểm 1-5 sao */
+  rating: number;
+  /** Ghi chú kiểu "ốc sốt me ngon, tối đông sau 8h" */
+  note?: string;
+  /** Số lần đã nhậu ở đây */
+  visits: number;
+  /** Lần gần nhất ghé (ISO) */
+  lastVisitAt?: string;
+  createdAt: string;
+}
+
 /** Kết quả phân bổ tiền cho từng thành viên của một bill */
 export type Allocation = Record<ID, number>;
 

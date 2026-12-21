@@ -13,8 +13,9 @@ import { Th } from '@/components/ui';
 import { type Recipe } from '@/data/recipes';
 import { useTheme } from '@/hooks/use-theme';
 import { formatMinutes, formatVND } from '@/lib/format';
+import { buildDishShareText, shareText } from '@/lib/share';
 
-export function RecipeRow({ recipe, showRegion = false }: { recipe: Recipe; showRegion?: boolean }) {
+export function RecipeRow({ recipe, showRegion = false, shareable = false }: { recipe: Recipe; showRegion?: boolean; shareable?: boolean }) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -45,6 +46,17 @@ export function RecipeRow({ recipe, showRegion = false }: { recipe: Recipe; show
           {recipe.method} • {formatMinutes(recipe.prepMinutes + recipe.cookMinutes)} • {formatVND(recipe.costPerServing)}/người
         </Th>
       </View>
+      {shareable ? (
+        <Pressable
+          hitSlop={12}
+          onPress={(e) => {
+            e.stopPropagation();
+            void shareText(`Chia sẻ món ${recipe.name}`, buildDishShareText(recipe));
+          }}
+        >
+          <Ionicons name="share-social-outline" size={20} color={colors.primary} />
+        </Pressable>
+      ) : null}
       <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
     </Pressable>
   );

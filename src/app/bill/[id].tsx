@@ -23,8 +23,10 @@ import {
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { DeleteConfirmButton } from '@/components/DeleteConfirmButton';
+import { SpinWheel } from '@/components/SpinWheel';
 import { computeAllocation, splitEvenly } from '@/lib/billSplit';
 import { formatDate, formatVND } from '@/lib/format';
+import { buildReminderText, shareText } from '@/lib/share';
 import { buildBillShareText, computeTransfers } from '@/lib/settlement';
 import { AUTO, billTotal, type ID, type SplitMode } from '@/lib/types';
 import { useAppStore } from '@/store/AppStore';
@@ -44,6 +46,8 @@ export default function BillDetailScreen() {
   const outing = state.outings.find((o) => o.id === bill?.outingId);
   const [newMemberName, setNewMemberName] = useState('');
   const [sharingImage, setSharingImage] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [wheelOpen, setWheelOpen] = useState(false);
   const shareCardRef = useRef<React.ComponentRef<typeof View>>(null);
 
   const allocation = useMemo(() => (bill ? computeAllocation(bill) : null), [bill]);
@@ -239,6 +243,22 @@ export default function BillDetailScreen() {
 
   const pctSum = bill.memberIds.reduce((s, mid) => s + (bill.percentShares[mid] ?? 0), 0);
   const settledCount = bill.memberIds.filter((m) => bill.settled[m]).length;
+
+  // ---- Nhắc trả tiền: gửi tin nhắn cho người còn thiếu ----
+  const remindMember = async (mid: ID, amount: number) => {
+    const message = buildReminderText({
+      name: memberName(mid),
+      amount,
+      outingName: `${outing.name} — Tăng ${bill.round} (${bill.title})`,
+      hostName,
+      payAccount: bill.payAccount?.trim() || undefined,
+      hasQr: Boolean(bill.payQrUri),
+    });
+    const result = await shareText(`Nhắc ${memberName(mid)} trả tiền`, message);
+    if (result === 'copied') {
+      setNotice(`Tin nhắn nhắc ${memberName(mid)} đã sao chép — dán vào Zalo/Messenger để gửi.`);
+    }
+  };
 
   return (
     <Screen variant="bill">
@@ -547,6 +567,9 @@ export default function BillDetailScreen() {
         </View>
       </Card>
 
+      {/* Thông báo nhỏ (nhắc tiền đã sao chép...) */}
+      {notice ? <InfoBanner message={notice} /> : null}
+
       {/* Hoàn tiền */}
       {transfers.length > 0 ? (
         <>
@@ -574,9 +597,28 @@ export default function BillDetailScreen() {
                       {done ? ' • đã thanh toán' : ' • chạm để đánh dấu đã thanh toán'}
                     </Th>
                   </View>
+                  {!done ? (
+                    <Pressable
+                      hitSlop={10}
+                      onPress={() => void remindMember(t.fromId, t.amount)}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: colors.warning,
+                      }}
+                    >
+                      <Th size="caption" weight="bold">
+                        💸 Nhắc
+                      </Th>
+                    </Pressable>
+                  ) : null}
                 </Pressable>
               );
             })}
+            <Th size="caption" color="muted" style={{ marginTop: Spacing.md }}>
+              Bấm nút Nhắc để gửi tin nhắn kèm số tiền + số tài khoản cho người còn thiếu.
+            </Th>
           </Card>
         </>
       ) : sumPaid === 0 ? (
@@ -584,6 +626,19 @@ export default function BillDetailScreen() {
       ) : (
         <InfoBanner message="Số tiền ghi nhận chưa khớp bill — kiểm tra lại phần 'Ai đã trả tiền quán?' để tính hoàn tiền chính xác." />
       )}
+
+      {/* Vòng quay ai trả bill */}
+      {bill.memberIds.length >= 2 ? (
+        <Card style={{ marginTop: Spacing.lg, alignItems: 'center' }}>
+          <Th size="body" weight="bold">
+            🎯 Chưa ai chịu trả cả bill?
+          </Th>
+          <Th size="caption" color="secondary" style={{ marginTop: 4, textAlign: 'center' }}>
+            Quay vòng quay — số phận sẽ chọn người trả tiền 💸
+          </Th>
+          <Button title="Quay vòng quay" icon="reload-outline" variant="secondary" onPress={() => setWheelOpen(true)} style={{ marginTop: Spacing.md }} />
+        </Card>
+      ) : null}
 
       {/* Nhận tiền về đâu? */}
       <SectionTitle>Nhận tiền về đâu? 🏦</SectionTitle>
@@ -757,6 +812,11 @@ export default function BillDetailScreen() {
           <Text style={shareCard.footer}>Chia bill chính xác bằng app Hôm nay nhậu gì 🍺</Text>
         </View>
       </View>
+
+      {/* Vòng quay "ai trả bill hôm nay" */}
+      {wheelOpen ? (
+        <SpinWheel names={bill.memberIds.map((mid) => memberName(mid))} onClose={() => setWheelOpen(false)} />
+      ) : null}
     </Screen>
   );
 }

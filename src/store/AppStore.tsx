@@ -7,13 +7,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useMemo, useReducer } from 'react';
 
 import { genId } from '@/lib/format';
-import type { Bill, Member, Outing, ShoppingItem, SplitMode } from '@/lib/types';
+import type { Bill, Member, Outing, ShoppingItem, SplitMode, Venue } from '@/lib/types';
 
 const STORAGE_KEY = 'homnaynhaugi_state_v1';
 
 export interface AppState {
   outings: Outing[];
   bills: Bill[];
+  venues: Venue[];
   favoriteRecipeIds: string[];
   viewedRecipeIds: string[];
   cookedRecipeIds: string[];
@@ -23,6 +24,7 @@ export interface AppState {
 const initialState: AppState = {
   outings: [],
   bills: [],
+  venues: [],
   favoriteRecipeIds: [],
   viewedRecipeIds: [],
   cookedRecipeIds: [],
@@ -45,7 +47,10 @@ type Action =
   | { type: 'addShoppingItems'; items: ShoppingItem[] }
   | { type: 'toggleShoppingItem'; itemId: string }
   | { type: 'removeShoppingItem'; itemId: string }
-  | { type: 'clearShoppingList' };
+  | { type: 'clearShoppingList' }
+  | { type: 'addVenue'; venue: Venue }
+  | { type: 'updateVenue'; venueId: string; patch: Partial<Venue> }
+  | { type: 'deleteVenue'; venueId: string };
 
 function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
@@ -155,6 +160,15 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, shoppingList: state.shoppingList.filter((i) => i.id !== action.itemId) };
     case 'clearShoppingList':
       return { ...state, shoppingList: [] };
+    case 'addVenue':
+      return { ...state, venues: [action.venue, ...state.venues] };
+    case 'updateVenue':
+      return {
+        ...state,
+        venues: state.venues.map((v) => (v.id === action.venueId ? { ...v, ...action.patch } : v)),
+      };
+    case 'deleteVenue':
+      return { ...state, venues: state.venues.filter((v) => v.id !== action.venueId) };
     default:
       return state;
   }
@@ -181,6 +195,9 @@ interface AppStoreValue {
   markViewedRecipe(recipeId: string): void;
   markCookedRecipe(recipeId: string): void;
   addShoppingItems(items: { name: string; qty: string }[]): void;
+  addVenue(input: { name: string; address?: string; rating: number; note?: string }): void;
+  updateVenue(venueId: string, patch: Partial<Venue>): void;
+  deleteVenue(venueId: string): void;
   toggleShoppingItem(itemId: string): void;
   removeShoppingItem(itemId: string): void;
   clearShoppingList(): void;
@@ -305,6 +322,25 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
           type: 'addShoppingItems',
           items: items.map((i) => ({ id: genId(), name: i.name, qty: i.qty, checked: false, createdAt: now })),
         });
+      },
+      addVenue(input) {
+        const venue: Venue = {
+          id: genId(),
+          name: input.name.trim(),
+          address: input.address?.trim() || undefined,
+          rating: Math.max(1, Math.min(5, Math.round(input.rating))),
+          note: input.note?.trim() || undefined,
+          visits: 1,
+          lastVisitAt: new Date().toISOString(),
+          createdAt: new Date().toISOString(),
+        };
+        dispatch({ type: 'addVenue', venue });
+      },
+      updateVenue(venueId, patch) {
+        dispatch({ type: 'updateVenue', venueId, patch });
+      },
+      deleteVenue(venueId) {
+        dispatch({ type: 'deleteVenue', venueId });
       },
       toggleShoppingItem(itemId) {
         dispatch({ type: 'toggleShoppingItem', itemId });

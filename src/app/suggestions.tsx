@@ -83,7 +83,7 @@ export default function SuggestionsScreen() {
 
       <View style={{ marginTop: Spacing.md }}>
         {visible.map((r) => (
-          <RecipeRow key={r.id} recipe={r} showRegion />
+          <RecipeRow key={r.id} recipe={r} showRegion shareable />
         ))}
       </View>
 

@@ -11,6 +11,7 @@ import { RECIPE_IMAGE_SOURCES } from '@/data/recipe-images';
 import { useTheme } from '@/hooks/use-theme';
 import { formatMinutes, formatVND, scaleQty } from '@/lib/format';
 import { findIngredientImage } from '@/lib/ingredient-image';
+import { buildDishShareText, shareText } from '@/lib/share';
 import { useAppStore } from '@/store/AppStore';
 
 export default function RecipeDetailScreen() {
@@ -41,6 +42,15 @@ export default function RecipeDetailScreen() {
   const openVideoSearch = () => {
     const url = `https://www.youtube.com/results?search_query=${encodeURIComponent('cách làm ' + recipe.name)}`;
     Linking.openURL(url).catch(() => Alert.alert('Không mở được', 'Không thể mở trình duyệt trên máy này.'));
+  };
+
+  const shareDish = async (recipeId: string) => {
+    const r = getRecipe(recipeId);
+    if (!r) return;
+    const result = await shareText(`Chia sẻ món ${r.name}`, buildDishShareText(r));
+    if (result === 'copied') {
+      Alert.alert('Đã sao chép', 'Nội dung món đã nằm trong bộ nhớ tạm — dán vào Zalo/Messenger để gửi.');
+    }
   };
 
   const addMissingToShopping = () => {
@@ -109,6 +119,13 @@ export default function RecipeDetailScreen() {
             style={{ flex: 1 }}
           />
         </View>
+        <Button
+          title="Chia sẻ món này 📤"
+          icon="share-social-outline"
+          variant="ghost"
+          onPress={() => void shareDish(recipe.id)}
+          style={{ marginTop: Spacing.md }}
+        />
       </Card>
 
       {/* Khẩu phần */}

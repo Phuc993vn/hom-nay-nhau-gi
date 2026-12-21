@@ -41,6 +41,8 @@ export default function RootLayout() {
           <Stack.Screen name="outing/[id]" options={{ title: 'Buổi nhậu' }} />
           <Stack.Screen name="bill/[id]" options={{ title: 'Chia bill' }} />
           <Stack.Screen name="recipe/[id]" options={{ title: 'Công thức' }} />
+          <Stack.Screen name="stats" options={{ title: 'Lịch sử nhậu' }} />
+          <Stack.Screen name="venues" options={{ title: 'Quán nhậu của tôi' }} />
         </Stack>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         {/* Màn hình chào mừng khi mở app — chạm để bỏ qua */}

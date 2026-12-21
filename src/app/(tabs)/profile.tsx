@@ -3,9 +3,10 @@ import { router } from 'expo-router';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Badge, Card, EmptyState, LoadingView, Screen, SectionTitle, Th } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, LoadingView, Screen, SectionTitle, Th } from '@/components/ui';
 import { SubmergedBanner } from '@/components/SubmergedBanner';
 import { AccountSection } from '@/components/AccountSection';
+import { VoiceShopping } from '@/components/VoiceShopping';
 import { Spacing } from '@/constants/theme';
 import { getRecipe } from '@/data/recipes';
 import { useTheme } from '@/hooks/use-theme';
@@ -39,7 +40,7 @@ function IntegrationRow({ icon, name, desc, configured }: {
 }
 
 export default function ProfileScreen() {
-  const { state, loading, toggleShoppingItem, removeShoppingItem, clearShoppingList, toggleFavoriteRecipe } =
+  const { state, loading, toggleShoppingItem, removeShoppingItem, clearShoppingList, toggleFavoriteRecipe, addShoppingItems } =
     useAppStore();
   const { colors } = useTheme();
 
@@ -117,7 +118,16 @@ export default function ProfileScreen() {
         ))
       )}
 
+      <SectionTitle>Nhậu của tôi 🎉</SectionTitle>
+      <Card>
+        <View style={{ gap: Spacing.md }}>
+          <Button title="🏆 Lịch sử nhậu & bảng xếp hạng" icon="stats-chart-outline" onPress={() => router.push('/stats')} />
+          <Button title="📍 Quán nhậu của tôi" icon="location-outline" onPress={() => router.push('/venues')} />
+        </View>
+      </Card>
+
       <SectionTitle>Danh sách đi chợ 🛒</SectionTitle>
+      <VoiceShopping onAdd={(items) => addShoppingItems(items)} />
       {state.shoppingList.length === 0 ? (
         <Card>
           <Th size="body" color="secondary">

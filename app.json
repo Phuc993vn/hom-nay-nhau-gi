@@ -43,7 +43,8 @@
           "cameraPermission": "Cho phép \"Hôm nay nhậu gì\" truy cập camera để chụp ảnh nguyên liệu trong tủ lạnh."
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-video"
     ],
     "experiments": {
       "baseUrl": "/hom-nay-nhau-gi",

@@ -12,7 +12,9 @@
 import Anthropic from 'npm:@anthropic-ai/sdk';
 import { CORS_HEADERS, json } from '../_shared/cors.ts';
 
-const MODEL = 'claude-opus-5-5';
+// Claude Haiku — model rẻ nhất nhà Anthropic, đủ giỏi để "nhìn ảnh liệt kê nguyên liệu".
+// Chi phí ~0.001-0.003 USD/lần nhận diện (khoảng 30-90 đ Việt Nam) — rẻ hơn Opus gần 10 lần.
+const MODEL = 'claude-haiku-5-5';
 
 const SYSTEM_PROMPT = `Bạn là trợ lý bếp Việt Nam. Người dùng gửi ảnh nguyên liệu trong tủ lạnh hoặc chợ.
 Nhiệm vụ: liệt kê MỖI nguyên liệu nhìn thấy được, tên tiếng Việt thông dụng (ví dụ: "thịt bò", "rau muống", "trứng gà", "sả", "ớt", "tỏi").

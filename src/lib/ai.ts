@@ -1,15 +1,12 @@
 /**
- * Client gọi dịch vụ AI nhận diện nguyên liệu.
+ * Client gọi dịch vụ AI nhận diện nguyên liệu — MIỄN PHÍ qua các nhà cung cấp:
  *
- * 2 chế độ:
- * 1. MIỄN PHÍ (khuyến nghị): Gemini API của Google — gói Free không cần thẻ.
- *    Chỉ cần EXPO_PUBLIC_GEMINI_API_KEY (tạo tại aistudio.google.com/apikey).
- *    Lưu ý trung thực: key nằm trong app (web/APK) — gói free có hạn mức theo ngày,
- *    nếu bị lạm dụng chỉ cần tạo key mới thay vào .env.
- * 2. Qua máy chủ trung gian: EXPO_PUBLIC_AI_ENDPOINT (Supabase Edge Function + Anthropic) —
- *    khi muốn ẩn key hoàn toàn và trả phí theo dùng.
+ * 1. Gemini API (Google AI Studio) — EXPO_PUBLIC_GEMINI_API_KEY (aistudio.google.com/apikey)
+ * 2. OpenRouter — EXPO_PUBLIC_OPENROUTER_API_KEY (openrouter.ai, đăng nhập Google, miễn phí
+ *    với model ":free" như google/gemma-4-31b-it) — dùng khi AI Studio bị chặn tạo key.
+ * 3. Qua máy chủ trung gian — EXPO_PUBLIC_AI_ENDPOINT (Edge Function + Anthropic).
  *
- * Kèm giới hạn lượt gọi mỗi ngày (mặc định 20) để kiểm soát chi phí.
+ * Kèm giới hạn lượt gọi mỗi ngày (mặc định 20).
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -18,10 +15,21 @@ const DAILY_LIMIT_KEY = 'homnaynhaugi_ai_daily';
 export const DAILY_AI_LIMIT = 20;
 
 const GEMINI_MODEL = process.env.EXPO_PUBLIC_GEMINI_MODEL ?? 'gemini-2.0-flash';
+const OPENROUTER_MODELS = [
+  process.env.EXPO_PUBLIC_OPENROUTER_MODEL,
+  'google/gemma-4-31b-it:free',
+  'google/gemma-4-26b-a4b-it:free',
+  'nvidia/nemotron-3.5-super-vl:free',
+].filter((m): m is string => Boolean(m));
 
 export function getGeminiKey(): string | undefined {
   const k = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
   return k && k.length > 20 ? k : undefined;
+}
+
+export function getOpenRouterKey(): string | undefined {
+  const k = process.env.EXPO_PUBLIC_OPENROUTER_API_KEY;
+  return k && k.startsWith('sk-or-') ? k : undefined;
 }
 
 export function getAiEndpoint(): string | undefined {
@@ -30,7 +38,7 @@ export function getAiEndpoint(): string | undefined {
 }
 
 export function isAiConfigured(): boolean {
-  return getGeminiKey() !== undefined || getAiEndpoint() !== undefined;
+  return getGeminiKey() !== undefined || getOpenRouterKey() !== undefined || getAiEndpoint() !== undefined;
 }
 
 async function getTodayUsage(): Promise<number> {
@@ -63,6 +71,80 @@ Yêu cầu:
 - Tên ngắn gọn, không mô tả, không số lượng.
 - Nếu không thấy nguyên liệu nào, trả về danh sách rỗng.
 - Trả lời ĐÚNG một JSON duy nhất dạng: {"names": ["tên 1", "tên 2"]}`;
+
+function parseNamesFromText(text: string): string[] {
+  const match = text.match(/\{[\s\S]*\}/);
+  if (!match) return [];
+  try {
+    const parsed = JSON.parse(match[0]) as { names?: unknown };
+    if (!Array.isArray(parsed.names)) return [];
+    return parsed.names.filter((n): n is string => typeof n === 'string' && n.trim().length > 0).slice(0, 25);
+  } catch {
+    return [];
+  }
+}
+
+/** Gọi OpenRouter (model ":free" nhìn ảnh — OpenAI-compatible). */
+async function recognizeWithOpenRouter(base64: string, mediaType: string): Promise<RecognizeResult> {
+  const key = getOpenRouterKey()!;
+  let lastError = 'OpenRouter không phản hồi.';
+  for (const model of OPENROUTER_MODELS) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 45_000);
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${key}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: RECOGNIZE_PROMPT },
+                { type: 'image_url', image_url: { url: `data:${mediaType};base64,${base64}` } },
+              ],
+            },
+          ],
+          max_tokens: 400,
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+
+      if (res.status === 429) {
+        lastError = 'Hết hạn mức miễn phí hôm nay (OpenRouter ~50 lượt/ngày) — thử lại ngày mai.';
+        continue;
+      }
+      if (res.status === 404) {
+        lastError = `Model ${model} không còn miễn phí — thử model khác.`;
+        continue;
+      }
+      if (!res.ok) {
+        lastError = `OpenRouter báo lỗi (${res.status}). Thử lại sau ít phút.`;
+        continue;
+      }
+
+      const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+      const text = data.choices?.[0]?.message?.content ?? '';
+      const names = parseNamesFromText(text);
+      if (names.length === 0) {
+        return { ok: false, error: 'Không thấy nguyên liệu nào trong ảnh. Thử ảnh khác hoặc nhập tay.' };
+      }
+      return { ok: true, names };
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') {
+        lastError = 'Hết thời gian chờ AI (45 giây). Thử lại nhé.';
+        continue;
+      }
+      lastError = 'Không kết nối được OpenRouter. Kiểm tra mạng rồi thử lại.';
+    }
+  }
+  return { ok: false, error: lastError };
+}
 
 /** Gọi Gemini API trực tiếp (miễn phí với gói Free của Google AI Studio). */
 async function recognizeWithGemini(base64: string, mediaType: string): Promise<RecognizeResult> {
@@ -139,6 +221,7 @@ export async function recognizeIngredients(photo: { base64: string; mediaType?: 
   const mediaType = photo.mediaType ?? 'image/jpeg';
   const names = await (async (): Promise<RecognizeResult> => {
     if (getGeminiKey()) return recognizeWithGemini(photo.base64, mediaType);
+    if (getOpenRouterKey()) return recognizeWithOpenRouter(photo.base64, mediaType);
     if (endpoint) {
       // Chế độ qua máy chủ trung gian (Edge Function Anthropic)
       try {

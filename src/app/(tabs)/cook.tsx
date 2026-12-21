@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -24,7 +24,7 @@ import { INGREDIENT_CATALOG } from '@/data/recipes';
 import { INGREDIENT_GROUPS } from '@/data/recipes-more';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppStore } from '@/store/AppStore';
-import { isAiConfigured, recognizeIngredients } from '@/lib/ai';
+import { isAiConfigured, isAiReady, recognizeIngredients, saveOpenRouterKey } from '@/lib/ai';
 import { formatMinutes, formatVND, normalizeVi } from '@/lib/format';
 import {
   applyFilters,
@@ -52,6 +52,13 @@ export default function CookScreen() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [aiReady, setAiReady] = useState(isAiConfigured());
+  const [showKeyForm, setShowKeyForm] = useState(false);
+  const [aiKeyInput, setAiKeyInput] = useState('');
+
+  useEffect(() => {
+    isAiReady().then(setAiReady);
+  }, []);
   const [filters, setFilters] = useState<RecipeFilters>(EMPTY_FILTERS);
 
   const suggestions = useMemo(() => {
@@ -107,11 +114,8 @@ export default function CookScreen() {
 
   const runAi = async () => {
     if (!photoBase64) return;
-    if (!isAiConfigured()) {
-      Alert.alert(
-        'AI chưa được cấu hình',
-        'Tính năng nhận diện nguyên liệu bằng AI cần kết nối dịch vụ AI (bảo mật qua máy chủ trung gian).\n\nHiện tại bạn có thể nhập nguyên liệu thủ công phía dưới — mọi gợi ý món vẫn hoạt động bình thường.\n\nXem tab "Cá nhân" → Trạng thái tích hợp để biết cách cấu hình.',
-      );
+    if (!(await isAiReady())) {
+      setShowKeyForm(true);
       return;
     }
     setAiLoading(true);
@@ -192,11 +196,40 @@ export default function CookScreen() {
                 />
               </View>
             </View>
-            {!isAiConfigured() ? (
-              <View style={{ marginTop: Spacing.md }}>
-                <InfoBanner message="Nhận diện AI chưa cấu hình — bạn vẫn nhập nguyên liệu tay bên dưới, gợi ý món hoạt động bình thường." />
+            {aiReady ? null : (
+              <View style={{ marginTop: Spacing.md, gap: Spacing.md }}>
+                {showKeyForm ? (
+                  <>
+                    <Th size="caption" color="secondary">
+                      Dán key OpenRouter miễn phí (lấy tại openrouter.ai → Keys, đăng nhập bằng Google). Key lưu
+                      ngay trên máy bạn, không gửi đi đâu khác.
+                    </Th>
+                    <StyledInput
+                      placeholder="sk-or-v1-..."
+                      value={aiKeyInput}
+                      onChangeText={setAiKeyInput}
+                      autoCapitalize="none"
+                      icon="key-outline"
+                    />
+                    <Button
+                      title="Lưu key và bật AI"
+                      icon="save-outline"
+                      disabled={aiKeyInput.trim().length < 20}
+                      onPress={async () => {
+                        await saveOpenRouterKey(aiKeyInput);
+                        setAiReady(true);
+                        setShowKeyForm(false);
+                        setAiKeyInput('');
+                      }}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <InfoBanner message="Nhận diện AI chưa bật — chạm nút Nhận diện bằng AI để dán key miễn phí (openrouter.ai), hoặc nhập nguyên liệu tay bên dưới." />
+                  </>
+                )}
               </View>
-            ) : null}
+            )}
             {aiError ? <ErrorBanner message={aiError} /> : null}
           </View>
         ) : null}

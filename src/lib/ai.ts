@@ -32,6 +32,35 @@ export function getOpenRouterKey(): string | undefined {
   return k && k.startsWith('sk-or-') ? k : undefined;
 }
 
+const AI_KEY_STORAGE = 'homnaynhaugi_ai_openrouter_key';
+
+/** Người dùng tự dán key trong app — lưu trên máy (không nằm trong bundle, GitHub không chặn). */
+export async function saveOpenRouterKey(key: string): Promise<void> {
+  await AsyncStorage.setItem(AI_KEY_STORAGE, key.trim());
+}
+
+export async function clearOpenRouterKey(): Promise<void> {
+  await AsyncStorage.removeItem(AI_KEY_STORAGE);
+}
+
+/** Key ưu tiên: biến môi trường (nếu có) → key người dùng dán trong app. */
+export async function resolveOpenRouterKey(): Promise<string | undefined> {
+  const envKey = getOpenRouterKey();
+  if (envKey) return envKey;
+  try {
+    const k = await AsyncStorage.getItem(AI_KEY_STORAGE);
+    return k && k.startsWith('sk-or-') && k.length > 30 ? k : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Đã sẵn sàng dùng AI chưa — kể cả key người dùng dán. */
+export async function isAiReady(): Promise<boolean> {
+  if (isAiConfigured()) return true;
+  return Boolean(await resolveOpenRouterKey());
+}
+
 export function getAiEndpoint(): string | undefined {
   const url = process.env.EXPO_PUBLIC_AI_ENDPOINT;
   return url && url.startsWith('http') ? url : undefined;
@@ -85,8 +114,7 @@ function parseNamesFromText(text: string): string[] {
 }
 
 /** Gọi OpenRouter (model ":free" nhìn ảnh — OpenAI-compatible). */
-async function recognizeWithOpenRouter(base64: string, mediaType: string): Promise<RecognizeResult> {
-  const key = getOpenRouterKey()!;
+async function recognizeWithOpenRouter(base64: string, mediaType: string, key: string): Promise<RecognizeResult> {
   let lastError = 'OpenRouter không phản hồi.';
   for (const model of OPENROUTER_MODELS) {
     try {
@@ -221,7 +249,8 @@ export async function recognizeIngredients(photo: { base64: string; mediaType?: 
   const mediaType = photo.mediaType ?? 'image/jpeg';
   const names = await (async (): Promise<RecognizeResult> => {
     if (getGeminiKey()) return recognizeWithGemini(photo.base64, mediaType);
-    if (getOpenRouterKey()) return recognizeWithOpenRouter(photo.base64, mediaType);
+    const orKey = await resolveOpenRouterKey();
+    if (orKey) return recognizeWithOpenRouter(photo.base64, mediaType, orKey);
     if (endpoint) {
       // Chế độ qua máy chủ trung gian (Edge Function Anthropic)
       try {

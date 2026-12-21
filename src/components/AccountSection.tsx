@@ -44,7 +44,22 @@ export function AccountSection() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const handledLinkRef = useRef(false);
+  const oauthBusyRef = useRef(false);
 
+  /** Khôi phục phiên từ token trong URL (Gmail/Facebook trên web quay về trang app). */
+  const restoreSessionFromUrl = async (url: string) => {
+    const parsed = parseAuthUrl(url);
+    if (!parsed.accessToken || !parsed.refreshToken) return;
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const { error } = await supabase.auth.setSession({
+      access_token: parsed.accessToken,
+      refresh_token: parsed.refreshToken,
+    });
+    if (!error) setNotice('Đăng nhập thành công! Chào mừng bạn đến với Hôm Nay Nhậu Gì 🍻');
+  };
+
+  /** Link "đặt lại mật khẩu" trong email → hiện form đặt mật khẩu mới. */
   const completePasswordResetLink = async (url: string) => {
     const parsed = parseAuthUrl(url);
     if (!parsed.accessToken || !parsed.refreshToken) {
@@ -85,11 +100,12 @@ export function AccountSection() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Bấm link "đặt lại mật khẩu" trong email mở lại app → hiện form đặt mật khẩu mới
+  // Trên máy: link "đặt lại mật khẩu" trong email mở lại app → hiện form đặt mật khẩu mới.
+  // Khi đang chạy đăng nhập Gmail/Facebook (trình duyệt cũng quay về app scheme) thì bỏ qua.
   useEffect(() => {
     if (!configured || Platform.OS === 'web') return;
     const handle = (url: string | null | undefined) => {
-      if (!url || handledLinkRef.current) return;
+      if (!url || handledLinkRef.current || oauthBusyRef.current) return;
       if (!url.includes('access_token')) return;
       handledLinkRef.current = true;
       void completePasswordResetLink(url);
@@ -99,13 +115,13 @@ export function AccountSection() {
     return () => sub.remove();
   }, [configured]);
 
-  // Trên web: link email quay về chính trang web → kiểm tra 1 lần khi mở app
+  // Trên web: Gmail/Facebook hoặc link email quay về chính trang web → khôi phục phiên
   useEffect(() => {
     if (!configured || Platform.OS !== 'web') return;
     if (typeof window === 'undefined') return;
     if (!window.location.hash.includes('access_token')) return;
     const timer = setTimeout(() => {
-      void completePasswordResetLink(window.location.href);
+      void restoreSessionFromUrl(window.location.href);
     }, 0);
     return () => clearTimeout(timer);
   }, [configured]);
@@ -281,9 +297,14 @@ export function AccountSection() {
     setError(null);
     setNotice(null);
     setBusy(true);
-    const r = await signInWithProvider(provider);
-    setBusy(false);
-    if (!r.ok) setError(r.error);
+    oauthBusyRef.current = true; // trình duyệt đăng nhập quay về app scheme — bỏ qua Linking listener
+    try {
+      const r = await signInWithProvider(provider);
+      if (!r.ok) setError(r.error);
+    } finally {
+      oauthBusyRef.current = false;
+      setBusy(false);
+    }
   };
 
   return (

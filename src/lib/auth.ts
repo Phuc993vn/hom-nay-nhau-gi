@@ -72,8 +72,57 @@ export async function signInEmail(email: string, password: string): Promise<Emai
   const supabase = getSupabase();
   if (!supabase) return { ok: false, error: NOT_CONFIGURED_MSG };
   try {
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { error } = await supabase.auth.signInWithPassword({ email: idToEmail(email), password });
     if (error) return { ok: false, error: viAuthError(error.message) };
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Không kết nối được máy chủ tài khoản. Kiểm tra mạng rồi thử lại.' };
+  }
+}
+
+// ---------- Tài khoản nhanh: chỉ cần ID + mật khẩu ----------
+
+/**
+ * Supabase bắt buộc định danh là email — với tài khoản nhanh theo ID,
+ * ghép ID thành email ẩn `id@quick.homnaynhaugi.app`. Người dùng chỉ thấy ID.
+ * Nếu ô nhập đã là email thật (có @) thì giữ nguyên.
+ */
+export function idToEmail(id: string): string {
+  const clean = id.trim().toLowerCase();
+  if (clean.includes('@')) return clean;
+  return `${clean}@quick.homnaynhaugi.app`;
+}
+
+export type QuickSignupResult =
+  | { ok: true }
+  | { ok: false; error: string; idTaken?: boolean };
+
+/** Tạo tài khoản nhanh: chỉ cần ID (3-20 ký tự, không khoảng trắng) + mật khẩu. */
+export async function signUpQuick(id: string, password: string): Promise<QuickSignupResult> {
+  const supabase = getSupabase();
+  if (!supabase) return { ok: false, error: NOT_CONFIGURED_MSG };
+  const username = id.trim().toLowerCase();
+  const email = idToEmail(username);
+  try {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { username, auth_kind: 'quick-id' } },
+    });
+    if (error) {
+      if (/user already registered|already been registered/i.test(error.message)) {
+        return { ok: false, error: 'ID này đã có người dùng — chọn ID khác nhé.', idTaken: true };
+      }
+      return { ok: false, error: viAuthError(error.message) };
+    }
+    if (!data.session) {
+      // Supabase đang bật "Confirm email" — tài khoản ID không nhận được thư xác nhận.
+      return {
+        ok: false,
+        error:
+          'Chủ app cần tắt mục "Confirm email" trong Supabase (Authentication → Sign In / Providers → Email) để tạo tài khoản nhanh bằng ID hoạt động.',
+      };
+    }
     return { ok: true };
   } catch {
     return { ok: false, error: 'Không kết nối được máy chủ tài khoản. Kiểm tra mạng rồi thử lại.' };

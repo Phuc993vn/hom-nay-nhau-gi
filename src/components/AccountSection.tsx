@@ -24,6 +24,7 @@ import {
   signInWithProvider,
   signOut,
   signUpEmail,
+  signUpQuick,
   type AuthProvider,
 } from '@/lib/auth';
 import { validateEmail, validatePassword } from '@/lib/validate';
@@ -35,8 +36,9 @@ export function AccountSection() {
   const [session, setSession] = useState<Session | null>(null);
   const [checking, setChecking] = useState(configured);
 
-  const [mode, setMode] = useState<'sign-in' | 'sign-up' | 'forgot' | 'reset-new'>('sign-in');
+  const [mode, setMode] = useState<'sign-in' | 'sign-up' | 'quick' | 'forgot' | 'reset-new'>('sign-in');
   const [email, setEmail] = useState('');
+  const [quickId, setQuickId] = useState('');
   const [password, setPassword] = useState('');
   const [password2, setPassword2] = useState('');
   const [changePw, setChangePw] = useState(false);
@@ -171,24 +173,29 @@ export function AccountSection() {
   }
 
   if (session) {
+    const username = typeof session.user.user_metadata?.username === 'string' ? session.user.user_metadata.username : null;
     const email = session.user.email ?? 'Tài khoản';
     const provider = session.user.app_metadata?.provider ?? 'email';
+    const isQuickId = Boolean(username) && email.endsWith('@quick.homnaynhaugi.app');
+    const displayName = username ?? email;
+    const providerLabel =
+      provider === 'google' ? 'Google' : provider === 'facebook' ? 'Facebook' : isQuickId ? 'tài khoản nhanh' : 'email';
     return (
       <Card style={{ marginTop: Spacing.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={[styles.avatar, { backgroundColor: colors.primarySoft }]}>
             <Ionicons
-              name={provider === 'google' ? 'logo-google' : provider === 'facebook' ? 'logo-facebook' : 'mail-outline'}
+              name={provider === 'google' ? 'logo-google' : provider === 'facebook' ? 'logo-facebook' : isQuickId ? 'person-outline' : 'mail-outline'}
               size={22}
               color={colors.primary}
             />
           </View>
           <View style={{ flex: 1 }}>
             <Th size="body" weight="bold">
-              {email}
+              {displayName}
             </Th>
             <Th size="caption" color="secondary">
-              Đăng nhập qua {provider === 'google' ? 'Google' : provider === 'facebook' ? 'Facebook' : 'email'}
+              Đăng nhập qua {providerLabel}
             </Th>
           </View>
         </View>
@@ -264,6 +271,23 @@ export function AccountSection() {
     // Đăng nhập thành công: session listener sẽ tự cập nhật giao diện
   };
 
+  const submitQuick = async () => {
+    setError(null);
+    setNotice(null);
+    const id = quickId.trim();
+    if (!/^[a-zA-Z0-9_.]{3,20}$/.test(id)) {
+      return setError('ID cần 3–20 ký tự, chỉ gồm chữ, số, dấu chấm hoặc gạch dưới (không khoảng trắng).');
+    }
+    const pwErr = validatePassword(password);
+    if (pwErr) return setError(pwErr);
+    if (password !== password2) return setError('Hai ô mật khẩu chưa giống nhau.');
+    setBusy(true);
+    const r = await signUpQuick(id, password);
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    // Tạo + đăng nhập thành công: session listener tự cập nhật giao diện
+  };
+
   const submitForgot = async () => {
     setError(null);
     setNotice(null);
@@ -312,7 +336,15 @@ export function AccountSection() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: Spacing.md }}>
         <Ionicons name="person-circle-outline" size={22} color={colors.primary} />
         <Th size="h3" weight="bold">
-          {mode === 'sign-in' ? 'Đăng nhập' : mode === 'sign-up' ? 'Tạo tài khoản' : mode === 'forgot' ? 'Quên mật khẩu' : 'Đặt mật khẩu mới'}
+          {mode === 'sign-in'
+            ? 'Đăng nhập'
+            : mode === 'sign-up'
+              ? 'Tạo tài khoản'
+              : mode === 'quick'
+                ? 'Tạo tài khoản nhanh'
+                : mode === 'forgot'
+                  ? 'Quên mật khẩu'
+                  : 'Đặt mật khẩu mới'}
         </Th>
       </View>
 
@@ -339,6 +371,50 @@ export function AccountSection() {
             icon="lock-closed-outline"
           />
           <Button title="Đặt mật khẩu mới" icon="checkmark-outline" onPress={submitResetNew} disabled={busy} style={{ marginTop: Spacing.md }} />
+        </>
+      ) : mode === 'quick' ? (
+        <>
+          <Th size="caption" color="secondary">
+            Tạo tài khoản siêu tốc — chỉ cần ID và mật khẩu, không cần email.
+          </Th>
+          <View style={{ height: Spacing.md }} />
+          <StyledInput
+            placeholder="ID đăng nhập (VD: minhnhau)"
+            value={quickId}
+            onChangeText={setQuickId}
+            autoCapitalize="none"
+            autoComplete="username"
+            icon="person-outline"
+          />
+          <View style={{ height: Spacing.md }} />
+          <StyledInput
+            placeholder="Mật khẩu (từ 6 ký tự)"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoComplete="new-password"
+            icon="lock-closed-outline"
+          />
+          <View style={{ height: Spacing.md }} />
+          <StyledInput
+            placeholder="Nhập lại mật khẩu"
+            value={password2}
+            onChangeText={setPassword2}
+            secureTextEntry
+            autoComplete="new-password"
+            icon="lock-closed-outline"
+          />
+          <Button title="Tạo nhanh tài khoản" icon="rocket-outline" onPress={submitQuick} disabled={busy} style={{ marginTop: Spacing.md }} />
+          <Pressable
+            onPress={() => {
+              setMode('sign-in');
+              setError(null);
+              setNotice(null);
+            }}
+            style={{ alignItems: 'center', paddingVertical: 10 }}
+          >
+            <Th size="caption" color="secondary">← Đăng nhập cách khác</Th>
+          </Pressable>
         </>
       ) : mode === 'forgot' ? (
         <>
@@ -438,6 +514,28 @@ export function AccountSection() {
             icon="logo-facebook"
             variant="secondary"
             onPress={() => submitProvider('facebook')}
+            disabled={busy}
+          />
+
+          <View style={[styles.dividerRow, { marginVertical: Spacing.sm }]}>
+            <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+            <Th size="caption" color="muted">
+              hoặc
+            </Th>
+            <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+          </View>
+
+          <Button
+            title="⚡ Tạo tài khoản nhanh (chỉ cần ID + mật khẩu)"
+            icon="rocket-outline"
+            variant="ghost"
+            onPress={() => {
+              setMode('quick');
+              setError(null);
+              setNotice(null);
+              setPassword('');
+              setPassword2('');
+            }}
             disabled={busy}
           />
         </>

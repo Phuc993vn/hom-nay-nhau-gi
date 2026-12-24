@@ -2,7 +2,7 @@
   "expo": {
     "name": "Hôm nay nhậu gì",
     "slug": "homnay-nhau-gi",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "homnaynhaugi",
